@@ -1,0 +1,97 @@
+# AI usage log
+
+Newest entries at the bottom. Record what was asked, what came back, what was wrong and
+what was changed. The author should add their own review notes in their own words.
+
+## 2026-12-28, Milestone 1 (Claude Code, Claude Sonnet 5.6)
+
+**Before this session:** `design.md` already existed. *Author to fill in: whether an AI
+tool helped write it.*
+
+**Used for:** reading the problem statement and design, creating the venv and Git
+repository, writing and running `scripts/profile_data.py`, its test, `.gitignore` and
+these documents.
+
+**Data exposure:** the assistant saw CSV headers, aggregate counts, drug names, clinical
+codes and code descriptions. No patient row, name, address or ID was printed to it.
+
+**What the assistant or tools got wrong, and the change**
+
+| Issue | Change |
+|---|---|
+| First version of the profiler hid patient counts 1 to 9 but printed zero | Now hides 0 to 9, matching the planned query refusal |
+| Substring leak check reported 22 identifier hits | Followed up: all inside long ECG payloads, none a whole word |
+| First environment check ran on a different Python (3.14) than the one chosen | Project venv created explicitly with 3.13 |
+| DuckDB `date_sub('year')` gives the wrong age around 29 February | Found by testing synthetic dates; explicit rule adopted |
+
+**Proposed by the assistant, awaiting the author's decision:** D1 to D5 in
+`IMPLEMENTATION_PLAN.md`.
+
+**Not yet done:** no pipeline code, no research answer computed.
+
+## 2026-12-28, Milestone 2 (Claude Code, Claude Sonnet 5.6)
+
+**Used for:** tests first, then the pipeline in `clinic/`, running it on the official data,
+cross-checking the output, and the documents.
+
+**Author's corrections to the assistant's Milestone 1 proposals**
+
+| Proposal | Author's decision |
+|---|---|
+| Correct the swapped units | Only after verifying against clinical codes; quarantine uncertain values |
+| Judge future dates against `--as-of` | Also record the effective date in a manifest |
+| Dashboard last, if the backend passes by 3 PM | Backend ready by 8 to 9 AM; do not leave the frontend decision that late |
+
+**Data exposure:** the assistant saw aggregate counts, clinical codes, value ranges and
+rule counts. Public drug codes, brand names and LOINC codes were sent to RxNav and the NLM
+lookup service. No patient record was sent anywhere or printed.
+
+**What the assistant got wrong, and the change**
+
+| Issue | How it was found | Change |
+|---|---|---|
+| Code check rejected 69,531 valid `QALY`, `DALY` and `QOLS` rows. All 97 tests passed and row accounting balanced | The rejected count equalled the number of blank-encounter rows | Local mnemonic codes accepted; tests added |
+| Proposed globulin = protein − albumin as evidence for the unit fix | Measured: correlation 0.006 | Recorded as not supporting; rule rests on reference intervals |
+| First unit query used syntax DuckDB 2.0.1 does not support | First test run | Rewritten |
+| Leak scan took 51 of 71 seconds | Stage timings | Addresses indexed by first word; 3 to 4 seconds |
+| Test loader did not register the module before running it | Test failure | Fixed in the test |
+
+**Added by the assistant beyond what was asked, for the author to accept or reject:**
+redaction of text values shared by fewer than 10 patients, descriptions published only when
+10 or more patients share them, age stored only at first drug use and capped at 90, and
+refusal to write into OneDrive or a Git repository.
+
+**Not yet done:** query API, independent verifier. The cohort figure from
+`scripts/cohort_sensitivity.py` is provisional.
+
+## 2026-12-28, Milestone 3 (Claude Code, Claude Sonnet 5.6)
+
+**Used for:** the query engine, API, reference engine, date shifting and their tests.
+
+**Author's decisions on Milestone 2**
+
+| Item | Decision |
+|---|---|
+| Rounding converted HbA1c to one decimal | Rejected: compare at full precision, round only for display |
+| Unit corrections | Separate verified conversions from inferred label corrections |
+| Other six deviations | Approved |
+
+**Mistakes made by the assistant, with the correction and the test that guards it**
+
+| Mistake | Correction | Regression test |
+|---|---|---|
+| Milestone 2: code check rejected 69,531 valid `QALY`, `DALY`, `QOLS` rows while all tests passed | Local mnemonic codes accepted | `test_local_mnemonic_observation_codes_are_kept` |
+| Milestone 2: converted HbA1c rounded to 1 decimal, so 39 mmol/mol (above 5.7 %) became exactly 5.7 and was not counted. A test asserted the wrong value | Master equation, no rounding | `test_units_are_normalised`, cohort cases 13 and 14 |
+| Milestone 2: inferred unit corrections were labelled like ordinary conversions | `unit_status` and a separate rule id | `test_units_are_normalised` |
+| First plan for complement suppression (drop one criterion) would have refused the official question | Anchor on the population and the official answer | `test_queries_close_to_the_published_answer_are_refused` |
+| A tamper test altered a patient outside the cohort and so tested nothing | Alters a known member | `test_verification_status_is_reported_and_disagreement_blocks_answers` |
+
+**Result checks:** the Milestone 2 figure was provisional. The reference engine, written from
+`RESEARCH_CONTRACT.md` and importing only the standard library, returned the same members as
+the SQL engine on the official data. Both were written by the same assistant from the same
+contract, so agreement does not prove the contract reads the question correctly. **The author
+should check that document.**
+
+**Choices made by the assistant, for the author to accept or reject:** the two-anchor release
+rule, offsets of 1 to 365 days either way, no diagnosis-age or calendar filters, and the
+author-facing form of the refusal message.

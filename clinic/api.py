@@ -1,0 +1,192 @@
+"""Read-only HTTP interface. Every answer is an aggregate; refusals carry no number."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import duckdb
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from clinic.privacy import MIN_GROUP
+from clinic.research import (
+    RESEARCH_QUESTION, RESEARCH_TEXT, Drug, Lab, Query, inferred_codes, members,
+    published_sets, releasable,
+)
+from clinic.verification import current_release, load_manifest, read_status
+
+REFUSAL = (f"Not released: the answer would describe fewer than {MIN_GROUP} patients, "
+           "directly or by subtraction from a published total.")
+KNOWN_FIELDS = {"body", "diagnoses", "drug", "labs", *Drug.model_fields, *Lab.model_fields}
+INFERRED_CAVEAT = ("Some values of a queried test had their unit inferred from their size, "
+                   "not reported. Treat results as provisional.")
+
+
+def _error(status: int, message: str, **extra: object) -> JSONResponse:
+    return JSONResponse({"error": message, **extra}, status_code=status)
+
+
+class Dataset:
+    """One published release, opened read-only with file access disabled."""
+
+    def __init__(self, out: Path) -> None:
+        self.out = out
+        release = current_release(out)
+        self.manifest = load_manifest(release) if release else None
+        self.con = None
+        if release:
+            self.con = duckdb.connect(
+                str(release / "clinic.duckdb"), read_only=True,
+                config={"enable_external_access": False, "threads": 2})
+            self.published = published_sets(self.con)
+            self.inferred = inferred_codes(self.con)
+
+    def close(self) -> None:
+        if self.con:
+            self.con.close()
+
+    def verification(self) -> dict:
+        return read_status(self.out, self.manifest)
+
+    def answer(self, query: Query) -> dict:
+        with self.con.cursor() as cursor:
+            cohort = members(cursor, query)
+        if not releasable(cohort, self.published):
+            return {"released": False, "reason": REFUSAL}
+        caveats = [INFERRED_CAVEAT] if any(lab.code in self.inferred for lab in query.labs) else []
+        return {"released": True, "count": len(cohort), "caveats": caveats}
+
+    def summary(self) -> dict:
+        """Lists only what at least MIN_GROUP patients share. No per-item counts."""
+        with self.con.cursor() as cursor:
+            def values(sql: str) -> list[tuple]:
+                return cursor.execute(sql).fetchall()
+
+            population = len(self.published[0])
+            drugs = values(
+                "SELECT ingredient FROM drug_first_use GROUP BY 1 "
+                f"HAVING count(DISTINCT patient_token) >= {MIN_GROUP} ORDER BY 1")
+            diagnoses = values(
+                "SELECT c.code, any_value(k.description) FROM conditions c LEFT JOIN concepts k "
+                "ON k.code_system = 'SNOMED' AND k.code = c.code GROUP BY c.code "
+                f"HAVING count(DISTINCT c.patient_token) >= {MIN_GROUP} ORDER BY c.code")
+            labs = values(
+                "SELECT o.code, any_value(k.description), o.unit FROM observations o "
+                "LEFT JOIN concepts k ON k.code = o.code AND k.code_system <> 'RXNORM' "
+                "WHERE o.value_num IS NOT NULL GROUP BY o.code, o.unit "
+                f"HAVING count(DISTINCT o.patient_token) >= {MIN_GROUP} ORDER BY o.code")
+        return {
+            "patients": population if population >= MIN_GROUP else None,
+            "date_shifted": self.manifest["date_shift"]["applied"],
+            "as_of": self.manifest["as_of"],
+            "diagnoses": [{"code": c, "description": d} for c, d in diagnoses],
+            "drug_ingredients": [d for (d,) in drugs],
+            "lab_tests": [{"code": c, "description": d, "unit": u} for c, d, u in labs],
+        }
+
+    def quality(self) -> dict:
+        """The pipeline manifest, without paths, key id or small row counts."""
+        m = self.manifest
+
+        def safe(count: int) -> int | str:
+            return f"<{MIN_GROUP}" if 0 < count < MIN_GROUP else count
+
+        # Per-file totals are left out: subtracting them would reveal small counts.
+        return {
+            "rule_version": m["rule_version"], "as_of": m["as_of"],
+            "date_shift": m["date_shift"],
+            "sources": [{"file": s["file"], "sha256": s["sha256"]} for s in m["sources"]],
+            "row_accounting_reconciles": True,  # a release is not published otherwise
+            "rows_affected_per_rule": {k: safe(v) for k, v in m["rules"].items()},
+            "leak_scan_passed": m["leak_scan"]["passed"],
+            "timings_seconds": m["timings_seconds"],
+        }
+
+
+def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
+    state: dict[str, Dataset] = {}
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        state["data"] = Dataset(out)
+        yield
+        state.pop("data").close()
+
+    app = FastAPI(title="ClinVault", version="0.3.0", lifespan=lifespan, redoc_url=None,
+                  description="Aggregate patient counts over a pseudonymised clinical dataset.")
+
+    @app.middleware("http")
+    async def no_stack_traces(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception:  # details could quote data, so none are returned or logged
+            return _error(500, "internal error")
+
+    # Stops a web page from reaching a local server through DNS rebinding.
+    app.add_middleware(TrustedHostMiddleware,
+                       allowed_hosts=allowed_hosts or ["127.0.0.1", "localhost"])
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_: Request, error: RequestValidationError) -> JSONResponse:
+        """Say which field and what kind of problem. Never repeat what was sent."""
+        problems = [{
+            "field": ".".join(str(p) if isinstance(p, int) or p in KNOWN_FIELDS
+                              else "unknown" for p in item["loc"]),
+            "problem": item["type"],
+        } for item in error.errors()[:10]]
+        return _error(422, "invalid query", details=problems)
+
+    def data() -> Dataset | None:
+        dataset = state.get("data")
+        return dataset if dataset and dataset.con else None
+
+    def guarded(build):
+        """Run `build` on a loaded, not-failed dataset."""
+        dataset = data()
+        if dataset is None:
+            return _error(503, "no published dataset")
+        if dataset.verification()["status"] == "failed":
+            return _error(409, "independent verification failed; answers are withheld")
+        return build(dataset)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/ready")
+    def ready():
+        dataset = data()
+        if dataset is None:
+            return _error(503, "no published dataset")
+        return {"ready": True, "date_shifted": dataset.manifest["date_shift"]["applied"]}
+
+    @app.get("/summary")
+    def summary():
+        return guarded(Dataset.summary)
+
+    @app.post("/query")
+    def query(body: Query):
+        return guarded(lambda d: d.answer(body))
+
+    @app.get("/research-question")
+    def research_question():
+        return guarded(lambda d: {
+            "question": RESEARCH_TEXT,
+            "query": RESEARCH_QUESTION.model_dump(),
+            "result": d.answer(RESEARCH_QUESTION),
+            "verification": d.verification(),
+        })
+
+    @app.get("/verification")
+    def verification():
+        dataset = data()
+        return dataset.verification() if dataset else _error(503, "no published dataset")
+
+    @app.get("/quality")
+    def quality():
+        dataset = data()
+        return dataset.quality() if dataset else _error(503, "no published dataset")
+
+    return app

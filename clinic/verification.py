@@ -1,0 +1,127 @@
+"""Compare the SQL engine with the independent reference, before and after shifting."""
+
+import json
+import tempfile
+import time
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import duckdb
+
+from clinic import PipelineError, ingest
+from clinic.pipeline import RunConfig, key_id, run_pipeline
+from clinic.privacy import pseudonym
+from clinic.research import RESEARCH_QUESTION, members, published_sets, releasable
+from verify import reference
+
+
+@dataclass(frozen=True)
+class Agreement:
+    only_primary: set[str]
+    only_reference: set[str]
+
+    @property
+    def agreed(self) -> bool:
+        return not (self.only_primary or self.only_reference)
+
+
+def compare(primary: set[str], other: set[str]) -> Agreement:
+    """Membership, not size: equal counts of different people do not agree."""
+    return Agreement(primary - other, other - primary)
+
+
+@dataclass
+class Report:
+    against_reference: Agreement
+    shift_effect: Agreement  # shifted warehouse against unshifted
+    count: int | None  # None when the privacy rules forbid releasing it
+    seconds: dict[str, float] = field(default_factory=dict)
+
+    @property
+    def agreed(self) -> bool:
+        return self.against_reference.agreed
+
+    @property
+    def invariant(self) -> bool:
+        return self.shift_effect.agreed
+
+
+def current_release(out: Path) -> Path | None:
+    pointer = out / "CURRENT"
+    if not pointer.exists():
+        return None
+    release = out / "releases" / pointer.read_text(encoding="ascii").strip()
+    return release if (release / "manifest.json").exists() else None
+
+
+def load_manifest(release: Path) -> dict:
+    return json.loads((release / "manifest.json").read_text(encoding="utf-8"))
+
+
+def read_status(out: Path, manifest: dict) -> dict:
+    """not_run, verified or failed, for exactly this release's contents."""
+    path = out / "verification" / f"{manifest['run_id']}.json"
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if saved["outputs"] == manifest["outputs"]:
+            keys = ("status", "engines_agree", "shift_invariant", "checked_at")
+            return {k: saved[k] for k in keys}
+    return {"status": "not_run"}
+
+
+def _sql_members(release: Path) -> tuple[set[str], list[set[str]], float]:
+    with duckdb.connect(str(release / "clinic.duckdb"), read_only=True) as con:
+        started = time.perf_counter()
+        found = members(con, RESEARCH_QUESTION)
+        seconds = time.perf_counter() - started
+        return found, published_sets(con), seconds
+
+
+def run_verification(out: Path, data_dir: Path, key: bytes) -> Report:
+    """Verify the current release against `data_dir` and record the outcome."""
+    release = current_release(out)
+    if release is None:
+        raise PipelineError("there is no published release to verify")
+    manifest = load_manifest(release)
+    if manifest["key_id"] != key_id(key):
+        raise PipelineError("this key is not the key the release was built with")
+    for source in manifest["sources"]:
+        path = data_dir / source["file"]
+        if not path.is_file() or ingest.file_sha256(path) != source["sha256"]:
+            raise PipelineError(f"{source['file']} is missing or has changed since the release")
+    as_of = date.fromisoformat(manifest["as_of"])
+    shifted = manifest["date_shift"]["applied"]
+
+    primary, published, sql_seconds = _sql_members(release)
+
+    started = time.perf_counter()
+    reference_ids = reference.cohort(data_dir, as_of)
+    reference_seconds = time.perf_counter() - started
+    from_reference = {pseudonym(key, "patient", i) for i in reference_ids}
+
+    # Rebuild the same data the other way round, in a local folder that is removed.
+    with tempfile.TemporaryDirectory() as scratch:
+        other = run_pipeline(RunConfig(data_dir, Path(scratch) / "out", key, as_of,
+                                       shift_dates=not shifted))
+        counterpart, _, _ = _sql_members(other.release_dir)
+
+    population = published[0]
+    report = Report(
+        against_reference=compare(primary, from_reference),
+        shift_effect=compare(primary, counterpart),
+        count=len(primary) if releasable(primary, [population]) else None,
+        seconds={"sql_engine": round(sql_seconds, 4),
+                 "reference_engine": round(reference_seconds, 2)},
+    )
+    folder = out / "verification"
+    folder.mkdir(exist_ok=True)
+    (folder / f"{manifest['run_id']}.json").write_text(json.dumps({
+        "status": "verified" if report.agreed and report.invariant else "failed",
+        "engines_agree": report.agreed,
+        "shift_invariant": report.invariant,
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "outputs": manifest["outputs"],
+        "seconds": report.seconds,
+    }, indent=2), encoding="utf-8")
+    return report

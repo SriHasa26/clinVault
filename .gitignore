@@ -1,0 +1,46 @@
+# Deny data by default: no dataset, database or export may ever be committed.
+*.csv
+*.tsv
+*.parquet
+*.jsonl
+*.zip
+*.duckdb
+*.duckdb.*
+*.db
+*.sqlite*
+*.wal
+coherent-clinical-data-csv/
+data/
+out/
+output/
+outputs/
+reports/
+receipts/
+ledger/
+verification/
+
+# Secrets (the HMAC key and any local configuration)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+secrets/
+
+# Logs and temporary files may echo input values
+*.log
+*.tmp
+tmp/
+
+# Python and editor noise
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+.claude/settings.local.json
