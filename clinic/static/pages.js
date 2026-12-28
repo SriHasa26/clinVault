@@ -1,13 +1,13 @@
 import {icon,esc,num,heading,status,card,row,time} from './ui.js'
-import {stage,timeline} from './timeline.js'
-import {journey,bindJourney} from './journey.js'
+import {bindEvidence} from './journey.js'
+
 import {integrity} from './studio.js'
 
-const total=(q,key)=>q.accounting?Object.values(q.accounting).reduce((sum,r)=>sum+r[key],0):null
+export const total=(q,key)=>q.accounting?Object.values(q.accounting).reduce((sum,r)=>sum+r[key],0):null
 const link=(page,label)=>`<a class="go" href="#${page}">${label} ${icon('arrow')}</a>`
 const kpi=(glyph,label,value)=>`<section class="metric"><i>${icon(glyph)}</i><div>${label}<strong>${num(value)}</strong></div></section>`
 const verification=v=>v.stale?'Stale':({verified:'Verified',failed:'Failed',not_run:'Not run'})[v.status]||'Unavailable'
-function distribution(q){
+export function distribution(q){
  if(!q.accounting)return '<p>File totals withheld for this release.</p>'
  const entries=Object.entries(q.accounting).sort((a,b)=>b[1].source-a[1].source)
  let offset=0
@@ -21,10 +21,13 @@ function distribution(q){
  <div><strong>${num(entries.length)}</strong>CSV files</div></div><div>${entries.map(([file,r],i)=>row(
  `<b style="background:${colors[i]}"></b>${esc(file.split('.')[0])}`,num(r.source))).join('')}</div></div>`
 }
-export function overview(main,s,q,official){
+export function confirmed(q,official){
  const v=official.verification,r=official.result
- const verified=v.status==='verified'&&!v.stale&&v.engines_agree&&v.shift_invariant&&r.released&&r.receipt?.verification==='verified'&&r.receipt.dataset===q.dataset&&r.receipt.count===r.count
- main.innerHTML=stage()+journey(s,q,official,verified)+` <div class="metrics">${kpi('db','Source records',total(q,'source'))}${kpi('people','Patients',s.patients)}
+ return v.status==='verified'&&!v.stale&&v.engines_agree&&v.shift_invariant&&r.released&&r.receipt?.verification==='verified'&&r.receipt.dataset===q.dataset&&r.receipt.count===r.count
+}
+export function overview(main,s,q,official){
+ const verified=confirmed(q,official),v=official.verification,r=official.result
+ main.innerHTML=heading('Overview','Research evidence for the current dataset')+` <div class="metrics">${kpi('db','Source records',total(q,'source'))}${kpi('people','Patients',s.patients)}
  ${kpi('file','Retained records',total(q,'kept'))}${kpi('verify','Reconciliation',q.row_accounting_reconciles?'Balanced':'Review')}</div>
  <div class="split overview">
  ${card('Source distribution'+link('quality','Data quality'),distribution(q))}
@@ -34,8 +37,8 @@ export function overview(main,s,q,official){
  </div>`+card('Recorded defenses', '<p id="checks">Checking evidence…</p>'+row('Pipeline rules',esc(q.rule_version))+row('Leak scan',q.leak_scan_passed?'Passed':'Review'))+
  `<section class="feature endcap"><h2>Your next research question starts here.</h2>
  <a class="primary" href="#studio">Launch Research Studio</a><a href="#lab">Explore Defense Lab →</a></section>`
- bindJourney(main)
- return timeline(main,official,verified,q.date_shift.applied)
+ bindEvidence(main)
+
 }
 export function quality(main,s,q){
  const rules=q.rows_affected_per_rule

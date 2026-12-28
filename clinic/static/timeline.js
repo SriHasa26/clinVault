@@ -2,14 +2,17 @@ import {icon,num} from './ui.js'
 import {chapters,cueAt,playback} from './playback.js'
 
 let visited=false
+export const aura='<div class="aura" aria-hidden="true"><i></i><i></i><i></i>'+
+ Array.from({length:24},(_,i)=>'<b style="--a:'+i*137+'deg;--r:'+(32+i%5*7)+'%;--delay:-'+i*.43+'s"></b>').join('')+'</div>'
 
 export function stage(){
  return `<section class="film" aria-label="ClinVault introduction">
   <div class="frame">
+   <canvas class="ambient" aria-hidden="true" width="64" height="48"></canvas>
    <video muted playsinline preload="auto" poster="/static/poster.jpg" aria-hidden="true"></video>
-   <div class="reveal"><img src="/static/logo.svg" alt=""><h1>ClinVault</h1>
+   <div class="reveal">${aura}<img src="/static/logo.svg" alt=""><h1>ClinVault</h1>
     <p>From fragmented records to trusted intelligence.</p></div>
-   <div class="slate"><span>CLINVAULT　 /　 CONCEPT FILM</span><button data-skip>Skip intro →</button></div>
+   <div class="slate"><button data-skip>Skip intro →</button></div>
    <div class="cue" aria-live="polite"></div>
    <div class="caption" aria-live="polite"></div>
   </div>
@@ -19,13 +22,14 @@ export function stage(){
    <time>0:00</time><input type="range" aria-label="Film time in seconds" min="0" max="30" step="0.1" value="0"><time>0:30</time>
    <span class="chapter"></span>
   </div>
-  <div class="actions"><a class="primary" href="#studio">Launch Research Studio ${icon('arrow')}</a>
-   <button data-learn>Discover How It Works</button></div></section>`
+  <div class="actions" hidden><a class="primary" href="#studio">Launch Research Studio ${icon('arrow')}</a>
+   <a href="#discover" data-learn>Discover How It Works</a></div></section>`
 }
 
 export function timeline(main,official,verified,shifted){
  const el=main.querySelector('.film'),find=s=>el.querySelector(s)
  const frame=find('.frame'),video=find('video'),play=find('[data-play]'),slider=find('input')
+ const ambient=find('.ambient').getContext('2d')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const ready=verified&&official.result.released
  const evidence=ready?'Verified':official.verification.stale?'Stale evidence':official.verification.status==='failed'?'Verification failed':'Verification unavailable'
@@ -34,11 +38,6 @@ export function timeline(main,official,verified,shifted){
  let lastKey='',lastSecond=-1,lastButton='',lastProgress=-1
  const atEnd=visited||reduced.matches
  visited=true
- find('[data-learn]').onclick=()=>{
-  const target=main.querySelector('#engine')
-  target.focus({preventScroll:true})
-  target.scrollIntoView({behavior:reduced.matches?'instant':'smooth'})
- }
  function paint(state,seconds,intent){
   const {time,chapter:i,caption:text,fade}=cueAt(seconds,ready)
   const failed=state==='failed',done=state==='completed'
@@ -54,7 +53,13 @@ export function timeline(main,official,verified,shifted){
    lastSecond=second
   }
   const progress=Math.floor(time*10)
-  if(progress!==lastProgress){lastProgress=progress;slider.value=progress/10}
+  if(progress!==lastProgress||state==='paused'){
+   lastProgress=progress
+   slider.value=progress/10
+   // Extend the frame palette into the margins on unusually shaped screens.
+   if(ambient&&video.readyState>=2&&!video.seeking&&!done&&!failed)
+    ambient.drawImage(video,0,0,64,48)
+  }
   if(fade||lastKey.includes('ClinVault')){
    reveal.style.opacity=fade
    reveal.style.transform='scale('+( .77+.23*fade)+')'
@@ -66,6 +71,9 @@ export function timeline(main,official,verified,shifted){
   el.dataset.state=state
   el.classList.toggle('complete',done)
   skip.hidden=done||failed
+ find('.actions').hidden=!done&&!failed
+ reveal.setAttribute('aria-hidden',!done)
+ el.classList.toggle('failed',failed)
   chapter.textContent=failed?'Unavailable':state==='loading'?'Loading film…':'0'+(i+1)+' / '+chapters[i]
   cue.className='cue scene'+i
   cue.replaceChildren()
@@ -86,9 +94,18 @@ export function timeline(main,official,verified,shifted){
  }
  const player=playback(video,paint,atEnd)
  const portable=frame.clientWidth/frame.clientHeight<1.15
+ frame.classList.toggle('portrait',portable)
  video.muted=true
  video.preload=atEnd?'metadata':'auto'
  video.src=portable?'/static/story-mobile.mp4':'/static/story.mp4'
+ let idle
+ function awake(){
+  el.classList.remove('idle')
+  clearTimeout(idle)
+  idle=setTimeout(()=>el.classList.add('idle'),2400)
+ }
+ el.onpointermove=el.onkeydown=el.onpointerdown=awake
+ awake()
  play.onclick=player.toggle
  skip.onclick=player.skip
  replay.onclick=player.replay
@@ -102,14 +119,14 @@ export function timeline(main,official,verified,shifted){
  const motion=()=>{if(reduced.matches)player.skip()}
  reduced.addEventListener('change',motion)
  // Recheck actual bounds, including after a background tab resumes.
- const observer=new IntersectionObserver(visibility)
- observer.observe(frame)
+ const observer='IntersectionObserver' in window?new IntersectionObserver(visibility):null
+ observer?.observe(frame)
  document.addEventListener('visibilitychange',visibility)
  window.addEventListener('pageshow',visibility)
  window.addEventListener('resize',visibility)
  visibility()
  return ()=>{
-  observer.disconnect()
+  clearTimeout(idle);observer?.disconnect()
   document.removeEventListener('visibilitychange',visibility)
   window.removeEventListener('pageshow',visibility)
   window.removeEventListener('resize',visibility)

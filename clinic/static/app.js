@@ -1,6 +1,7 @@
 import {api,icon,status,esc} from './ui.js'
-import {overview,quality,firewall,lab,verify} from './pages.js'
+import {confirmed,overview,quality,firewall,lab,verify} from './pages.js'
 import {stage,timeline} from './timeline.js'
+import {discover} from './discover.js'
 import {studio} from './studio.js'
 
 const pages={overview:['Overview',overview],studio:['Research Studio',studio],quality:['Data Quality',quality],
@@ -26,7 +27,7 @@ $('toggle').onclick=()=>{
  if(mobile.matches&&!$('sidebar').inert) nav.querySelector('[aria-current]').focus()
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&mobile.matches){menu(false);$('toggle').focus()}
+ if(e.key==='Escape'&&mobile.matches&&!document.body.classList.contains('presentation')){menu(false);$('toggle').focus()}
 })
 main.onclick=()=>{if(mobile.matches)menu(false)}
 document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()}
@@ -36,7 +37,28 @@ async function render(){
  dispose?.();dispose=null
  const id=++sequence
  if(mobile.matches)menu(false)
- const name=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview'
+ const route=location.hash.slice(1)
+ const name=Object.hasOwn(pages,route)?route:route==='discover'?'discover':'home'
+ const presentation=!Object.hasOwn(pages,name)
+ document.body.classList.toggle('presentation',presentation)
+ if(presentation){
+  document.title=name==='home'?'ClinVault':'Discover · ClinVault'
+  window.scrollTo(0,0)
+  main.focus({preventScroll:true})
+  main.innerHTML=name==='home'?stage():'<p role="status">Loading evidence…</p>'
+  const [summary,q,official]=await Promise.all(['summary','quality','research-question?receipt=true'].map(async path=>{
+   try{return await api(path)}catch(e){
+    if(path.startsWith('research-question'))return {result:{released:false},verification:{status:e.message.startsWith('Verification failed')?'failed':'not_run'}}
+    return null
+   }
+  }))
+  if(id!==sequence)return
+  const verified=!!q&&confirmed(q,official)
+  if(name==='home')dispose=timeline(main,official,verified,q?.date_shift.applied)
+  else if(summary&&q)dispose=discover(main,summary,q,official,verified)
+  else main.innerHTML='<section role="alert">Evidence unavailable. <a href="#home">Return to Introduction</a></section>'
+  return
+ }
  const [label,view]=pages[name]
  document.title=label+' · ClinVault'
  $('title').textContent=label
@@ -68,17 +90,15 @@ async function render(){
    <p>${connected?esc(e.message):'Start the local server with python -m clinic serve.'}</p>
    <p>Check the published dataset and verification status, then refresh.</p><button class="primary">Retry</button></section>`
   main.querySelector('button').onclick=render
-  if(name==='overview'){
-   main.querySelector('section').id='engine'
-   main.querySelector('section').tabIndex=-1
-   main.insertAdjacentHTML('afterbegin',stage())
-   dispose=timeline(main,{result:{released:false},verification:{status:connected&&e.message.startsWith('Verification failed')?'failed':'not_run'}},false,false)
-   main.querySelector('[data-learn]').textContent='View availability'
-  }
  }finally{
   if(id===sequence)$('connection').innerHTML=status(connected?'Local API connected':'Local API offline',connected?'ok':'bad')
  }
 }
 $('refresh').onclick=render
-window.onhashchange=render
+history.scrollRestoration='manual'
+window.onhashchange=()=>{
+ if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  document.startViewTransition(render)
+ else render()
+}
 render()
