@@ -27,17 +27,3 @@ export async function api(path,query){
  if(!response.ok) throw new Error(({422:'Invalid criteria. Check the codes, units and age range.',409:'Verification failed. Answers are withheld.',503:'Dataset or privacy history unavailable.'})[response.status]||'Unable to retrieve evidence.')
  return response.json()
 }
-
-// Two interlaced, tapered ribbons of sample points, entirely local artwork.
-export function helix(){
- let marks=''
- for(let i=0;i<120;i++){
-  const x=i*4.6, t=i*.095, y=175-i*1.45, a=Math.cos(t)*55
-  if(i%3===0) marks+=`<path d="M${x} ${y+a}l16 ${-2*a}" stroke="#9671d0" opacity=".48"/>`
-  for(const s of [-1,1])for(let j=-4;j<=4;j++){
-   const z=t+j*.065
-   marks+=`<circle cx="${x+(s===1?0:16)+j*1.4}" cy="${y+s*Math.cos(z)*55+j*1.7}" r="${1.65+s*Math.sin(z)*.7}" opacity="${.56+s*Math.sin(z)*.33}" />`
-  }
- }
- return `<svg class="helix" viewBox="0 0 550 175" aria-hidden="true" fill="#7955b5">${marks}</svg>`
-}

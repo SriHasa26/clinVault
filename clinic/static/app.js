@@ -1,5 +1,6 @@
 import {api,icon,status,esc} from './ui.js'
 import {overview,quality,firewall,lab,verify} from './pages.js'
+import {stage,timeline} from './timeline.js'
 import {studio} from './studio.js'
 
 const pages={overview:['Overview',overview],studio:['Research Studio',studio],quality:['Data Quality',quality],
@@ -30,8 +31,9 @@ document.addEventListener('keydown',e=>{
 main.onclick=()=>{if(mobile.matches)menu(false)}
 document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()}
 nav.onclick=()=>{if(mobile.matches)menu(false)}
-let sequence=0
+let sequence=0,dispose
 async function render(){
+ dispose?.();dispose=null
  const id=++sequence
  if(mobile.matches)menu(false)
  const name=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview'
@@ -58,7 +60,7 @@ async function render(){
   const data=await Promise.all(routes.map(path=>api(path)))
   if(name==='verify'&&data[0].status!=='failed') data.push(await api('research-question?receipt=true'))
   if(id!==sequence)return
-  view(main,...data)
+  dispose=view(main,...data)
  }catch(e){
   if(id!==sequence)return
   if(!$('ready').children.length)$('ready').textContent='Unavailable'
@@ -66,6 +68,13 @@ async function render(){
    <p>${connected?esc(e.message):'Start the local server with python -m clinic serve.'}</p>
    <p>Check the published dataset and verification status, then refresh.</p><button class="primary">Retry</button></section>`
   main.querySelector('button').onclick=render
+  if(name==='overview'){
+   main.querySelector('section').id='engine'
+   main.querySelector('section').tabIndex=-1
+   main.insertAdjacentHTML('afterbegin',stage())
+   dispose=timeline(main,{result:{released:false},verification:{status:connected&&e.message.startsWith('Verification failed')?'failed':'not_run'}},false,false)
+   main.querySelector('[data-learn]').textContent='View availability'
+  }
  }finally{
   if(id===sequence)$('connection').innerHTML=status(connected?'Local API connected':'Local API offline',connected?'ok':'bad')
  }

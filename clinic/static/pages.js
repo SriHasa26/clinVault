@@ -1,4 +1,6 @@
-import {icon,esc,num,heading,status,card,row,time,helix} from './ui.js'
+import {icon,esc,num,heading,status,card,row,time} from './ui.js'
+import {stage,timeline} from './timeline.js'
+import {journey,bindJourney} from './journey.js'
 import {integrity} from './studio.js'
 
 const total=(q,key)=>q.accounting?Object.values(q.accounting).reduce((sum,r)=>sum+r[key],0):null
@@ -21,25 +23,20 @@ function distribution(q){
 }
 export function overview(main,s,q,official){
  const v=official.verification,r=official.result
- const verified=v.status==='verified'&&r.receipt?.verification==='verified'
- const stages=[['file','Source CSVs'],['verify','Validation'],['quality','Normalization'],['lock','Pseudonymization'],
- ['clock',q.date_shift.applied?'Date shifting':'Dates unshifted'],['studio','Research engine'],['firewall','Privacy firewall']]
- main.innerHTML=`<section class="hero">${helix()}<div><h1>Research overview</h1>
- <p>Research with confidence. Privacy by design.</p>
- <a class="primary" href="#studio">Open Research Studio ${icon('arrow')}</a></div></section>
- <div class="metrics">${kpi('db','Source records',total(q,'source'))}${kpi('people','Patients',s.patients)}
+ const verified=v.status==='verified'&&!v.stale&&v.engines_agree&&v.shift_invariant&&r.released&&r.receipt?.verification==='verified'&&r.receipt.dataset===q.dataset&&r.receipt.count===r.count
+ main.innerHTML=stage()+journey(s,q,official,verified)+` <div class="metrics">${kpi('db','Source records',total(q,'source'))}${kpi('people','Patients',s.patients)}
  ${kpi('file','Retained records',total(q,'kept'))}${kpi('verify','Reconciliation',q.row_accounting_reconciles?'Balanced':'Review')}</div>
  <div class="split overview">
  ${card('Source distribution'+link('quality','Data quality'),distribution(q))}
  ${card('Official research question',`<p class="question">${esc(official.question)}</p>
  <div class="resultline"><div class="answer">${verified?num(r.count)+' <small>patients</small>':r.released?'Pending verification':'Withheld'}</div>
  ${status(verification(v),verified?'ok':'warn')}</div>${link('verify','View verification')}`)}
- </div>`+card('Processing pipeline'+`<small>Rules v${esc(q.rule_version)}</small>`,
- `<div class="flow">${stages.map(([key,label])=>`<div><i>${icon(key)}</i>${label}</div>`).join('')}</div>
- <div class="bottom">${status(q.leak_scan_passed?'Leak scan passed':'Scan failed',q.leak_scan_passed?'ok':'bad')}
- <span>Aggregate results only · Minimum cohort of 10</span>${link('firewall','Privacy policy')}</div>`)
+ </div>`+card('Recorded defenses', '<p id="checks">Checking evidence…</p>'+row('Pipeline rules',esc(q.rule_version))+row('Leak scan',q.leak_scan_passed?'Passed':'Review'))+
+ `<section class="feature endcap"><h2>Your next research question starts here.</h2>
+ <a class="primary" href="#studio">Launch Research Studio</a><a href="#lab">Explore Defense Lab →</a></section>`
+ bindJourney(main)
+ return timeline(main,official,verified,q.date_shift.applied)
 }
-
 export function quality(main,s,q){
  const rules=q.rows_affected_per_rule
  const groups=[
