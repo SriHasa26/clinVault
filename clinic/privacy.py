@@ -45,7 +45,7 @@ def load_key(path: Path | None, create: bool) -> bytes:
         if not path.exists():
             if not create:
                 raise PipelineError(
-                    f"no key file at {path}. Pass --create-key to make one, or set {KEY_ENV}")
+                    f"no key file. Pass --create-key to make one, or set {KEY_ENV}")
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("x", encoding="ascii") as handle:
                 handle.write(secrets.token_hex(32))

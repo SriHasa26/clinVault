@@ -63,8 +63,8 @@ with initialization markers in the warehouse root. Both default outside the repo
 | 3 | Query and proof | engine, API, small-count and complement refusal, reference engine, date shifting | done |
 | 4 | Self-attack (implemented) | ledger, differencing attacker, receipts, bad inputs, `demo` command | 13:00 |
 | 5 | Dashboard | Six local modules, evidence contracts and browser checks | Complete |
-| 6 | Submission audit | One-page design and limits, clean-folder rehearsal | Pending approval |
-| 7 | Record demo and submit | buffer included | 18:00 |
+| 6 | Submission audit | One-page design and limits, clean-folder rehearsal | Complete |
+| 7 | Remote submission | awaits owner approval | 18:00 |
 
 The approved Milestone 5 brief supersedes the original optional dashboard schedule.
 

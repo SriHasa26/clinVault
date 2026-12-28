@@ -5,8 +5,7 @@ what was changed. The author should add their own review notes in their own word
 
 ## 2026-12-28, Milestone 1 (Claude Code, Claude Sonnet 5.6)
 
-**Before this session:** `design.md` already existed. *Author to fill in: whether an AI
-tool helped write it.*
+**Before this session:** `design.md` already existed. The owner reports ChatGPT planning and architecture guidance. Exact authorship of the initial file was not separately established.
 
 **Used for:** reading the problem statement and design, creating the venv and Git
 repository, writing and running `scripts/profile_data.py`, its test, `.gitignore` and
@@ -140,3 +139,25 @@ The official-data suite passed 175 tests in 196.17 seconds with one existing
 Starlette warning. The isolated CLI recorded 15 passing checks. The lab displays
 recorded matches, not a live simulation. Browser checks used local headless Edge
 with Playwright and do not constitute a full accessibility audit.
+
+## 2026-12-28, Milestone 6 (OpenAI Codex)
+
+The owner identifies ChatGPT as the planning, architecture, milestone prompting and
+reported-results review assistant. The earlier Claude Code entries describe the
+initial clinical implementation. The recovery and release commits document subsequent
+Codex work. Git establishes file changes, not independent proof of tool attribution.
+
+Codex reread the brief and implementation, rehearsed a clean installation, built a
+wheel, wrote an alternate-folder regression and prepared the one-page PDF,
+walkthrough, evidence matrix, README and interview guide. The review found that
+the old package metadata did not explicitly ship the dashboard, a test implicitly
+required a Git checkout, and saved verification metadata was trusted too broadly.
+The release lists packages and assets, tests an explicit temporary repository,
+validates checksummed verification evidence and publishes it atomically. The CLI
+now withholds answers on disagreement and avoids printing private output paths.
+Server access logging was disabled to avoid copying untrusted URL text into logs.
+
+The clean suite passed 176 tests with one existing warning. Edge exercised both
+the official and alternative datasets. The silent recording uses real interface
+actions and added captions. No human review or independent certification is implied.
+See RELEASE_AUDIT.md for the evidence and residual risks.

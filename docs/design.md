@@ -71,7 +71,7 @@ should need new parameters, not new code.
   single-patient query, differencing pair. One `demo` command runs them all.
 
 ## Not building, and why
-- A custom web UI: not scored.
+- The initial plan deferred the web interface. Milestone 5 subsequently added a local dashboard.
 - Login and roles: not asked.
 - Differential privacy: stronger, but hard to explain and it would change the exact count.
 - An LLM for querying: adds an API key and unpredictable answers.

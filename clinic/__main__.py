@@ -73,19 +73,16 @@ def _run(args: argparse.Namespace) -> None:
 def _verify(args: argparse.Namespace) -> int:
     report = run_verification(args.out, args.data, _key(args, create=False))
 
-    def difference(count: int) -> str:
-        return "<10" if 0 < count < 10 else str(count)
-
     for label, agreement, good, bad in (
         ("SQL engine vs independent reference", report.against_reference,
          "engines agree", "ENGINES DISAGREE"),
         ("shifted vs unshifted", report.shift_effect,
          "membership unchanged", "SHIFTING CHANGED MEMBERSHIP"),
     ):
-        outcome = good if agreement.agreed else (
-            f"{bad}: {difference(len(agreement.only_primary))} only in the release, "
-            f"{difference(len(agreement.only_reference))} only in the other")
-        print(f"{label}: {outcome}")
+        print(f"{label}: {good if agreement.agreed else bad}")
+    if not report.agreed or not report.invariant:
+        print("research answer withheld")
+        return 3
     answer = report.count if report.count is not None else "refused (fewer than 10 patients)"
     print(f"research answer: {answer}")
     print("seconds:", ", ".join(f"{k} {v}" for k, v in report.seconds.items()))
@@ -102,12 +99,12 @@ def _serve(args: argparse.Namespace) -> None:
         print("warning: the API has no login. Anyone who can reach it can query it.",
               file=sys.stderr)
         hosts.append(args.host)
-    uvicorn.run(create_app(args.out, allowed_hosts=hosts), host=args.host, port=args.port)
+    uvicorn.run(create_app(args.out, allowed_hosts=hosts), host=args.host, port=args.port, access_log=False)
 
 
 def _summarise(result: RunResult) -> None:
     manifest = result.manifest
-    print(f"published: {result.release_dir}")
+    print("published: release ready")
     print(f"as of: {manifest['as_of']}")
     print(f"\n{'file':<18}{'source':>10}{'kept':>10}{'rejected':>10}{'removed':>9}")
     for name, c in manifest["reconciliation"].items():

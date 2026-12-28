@@ -1,6 +1,8 @@
 """Compare the SQL engine with the independent reference, before and after shifting."""
 
 import json
+import math
+import secrets
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -11,7 +13,7 @@ import duckdb
 
 from clinic import PipelineError, ingest
 from clinic.pipeline import RunConfig, key_id, run_pipeline
-from clinic.ledger import canonical, fingerprint
+from clinic.ledger import canonical, fingerprint, digest
 from clinic.privacy import pseudonym
 from clinic.research import RESEARCH_QUESTION, members, published_sets, releasable
 from verify import reference
@@ -63,9 +65,21 @@ def load_manifest(release: Path) -> dict:
 def read_status(out: Path, manifest: dict, database_hash=None) -> dict:
     """not_run, verified or failed, for exactly this release's contents."""
     path = out / "verification" / f"{manifest['run_id']}.json"
-    if path.exists():
+    if not path.exists():
+        return {"status": "not_run"}
+    try:
         saved = json.loads(path.read_text(encoding="utf-8"))
         if saved["status"] == "failed":
+            return {"status": "failed"}
+        if "checksum" not in saved:
+            return {"status": "not_run", "stale": True}
+        checksum = saved.pop("checksum")
+        if saved["status"] != "verified" or checksum != digest(saved):
+            return {"status": "failed"}
+        checked = datetime.fromisoformat(saved["checked_at"])
+        timings = {k: float(saved["seconds"][k]) for k in ("sql_engine", "reference_engine")}
+        if (checked.tzinfo is None or checked > datetime.now(timezone.utc)
+                or not all(math.isfinite(n) and n >= 0 for n in timings.values())):
             return {"status": "failed"}
         database_hash = database_hash or ingest.file_sha256(
             out / "releases" / manifest["run_id"] / "clinic.duckdb")
@@ -73,13 +87,12 @@ def read_status(out: Path, manifest: dict, database_hash=None) -> dict:
                 and saved.get("dataset") == fingerprint(manifest)
                 and saved.get("database_hash") == database_hash
                 and saved.get("query") == canonical(RESEARCH_QUESTION)
-                and saved["engines_agree"] and saved["shift_invariant"]):
-            keys = ("status", "engines_agree", "shift_invariant", "checked_at")
-            return {**{k: saved[k] for k in keys},
-                    "seconds": {k: float(saved["seconds"][k])
-                                for k in ("sql_engine", "reference_engine")}}
+                and saved["engines_agree"] is True and saved["shift_invariant"] is True):
+            return dict(status="verified", engines_agree=True, shift_invariant=True,
+                        checked_at=checked.isoformat(), seconds=timings)
         return {"status": "not_run", "stale": True}
-    return {"status": "not_run"}
+    except (ValueError, KeyError, TypeError, OSError, OverflowError):
+        return {"status": "failed"}
 
 
 def _sql_members(release: Path) -> tuple[set[str], list[set[str]], float]:
@@ -128,7 +141,7 @@ def run_verification(out: Path, data_dir: Path, key: bytes) -> Report:
     )
     folder = out / "verification"
     folder.mkdir(exist_ok=True)
-    (folder / f"{manifest['run_id']}.json").write_text(json.dumps({
+    evidence = {
         "status": "verified" if report.agreed and report.invariant else "failed",
         "engines_agree": report.agreed,
         "shift_invariant": report.invariant,
@@ -138,5 +151,10 @@ def run_verification(out: Path, data_dir: Path, key: bytes) -> Report:
         "database_hash": ingest.file_sha256(release / "clinic.duckdb"),
         "query": canonical(RESEARCH_QUESTION),
         "seconds": report.seconds,
-    }, indent=2), encoding="utf-8")
+    }
+    target = folder / f"{manifest['run_id']}.json"
+    temp = target.with_suffix(f".{secrets.token_hex(6)}.tmp")
+    temp.write_text(json.dumps(dict(evidence, checksum=digest(evidence)), indent=2),
+                    encoding="utf-8")
+    temp.replace(target)
     return report

@@ -153,10 +153,12 @@ def test_command_errors_are_safe(tmp_path):
 
 def test_command_refuses_output_inside_a_repository(tmp_path):
     data = write_dataset(tmp_path / "data")
-    done = cli("--data", str(data), "--out", str(ROOT / "out"),
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    done = cli("--data", str(data), "--out", str(repo / "out"),
                "--key-file", str(tmp_path / "secret.key"), "--create-key")
     assert done.returncode != 0 and "--allow-unsafe-location" in done.stderr
-    assert not (ROOT / "out").exists()
+    assert not (repo / "out").exists()
 
 
 def test_identifier_index_matches_words_and_addresses_only():

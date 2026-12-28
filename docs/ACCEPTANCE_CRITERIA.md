@@ -49,11 +49,11 @@ Checked through Milestone 4 (28 Dec 2026). See tests/test_firewall.py and the de
 
 ## Submission
 
-- [ ] S1 Fresh venv, install and run following only the README.
+- [x] S1 Fresh venv, install and run following only the README.
 - [x] S2 One `demo` command answers the question and shows the bad inputs.
-- [ ] S3 One page: design, limits, what was left out, AI log.
+- [x] S3 One page: design, limits, what was left out, AI log.
 - [x] S4 Written explanation of handling several queries that reveal one person.
-- [ ] S5 Demo recording. No data or key in the submission.
+- [x] S5 Demo recording. No data or key in the submission.
 
 ## Milestone 5 dashboard
 

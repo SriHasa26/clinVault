@@ -146,7 +146,7 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
         yield
         state.pop("data").close()
 
-    app = FastAPI(title="ClinVault", version="0.4.0", lifespan=lifespan, redoc_url=None,
+    app = FastAPI(title="ClinVault", version="0.6.0", lifespan=lifespan, redoc_url=None,
                   description="Aggregate patient counts over a pseudonymised clinical dataset.")
 
     @app.middleware("http")
