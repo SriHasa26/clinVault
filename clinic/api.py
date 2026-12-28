@@ -8,7 +8,10 @@ from time import perf_counter
 import sqlite3
 
 import duckdb
-from clinic.ledger import Ledger
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from clinic import evidence
+from clinic.ledger import Ledger, encode, fingerprint
 from clinic.receipts import issue
 from clinic.ingest import file_sha256
 from fastapi import FastAPI, Request
@@ -82,6 +85,8 @@ class Dataset:
         if receipt:
             result["receipt"] = issue(query, len(cohort), self.manifest,
                                       self.verification()["status"], started)
+            result["canonical_payload"] = encode({
+                k: v for k, v in result["receipt"].items() if k != "checksum"})
         return result
 
     def summary(self) -> dict:
@@ -119,8 +124,9 @@ class Dataset:
         def safe(count: int) -> int | str:
             return f"<{MIN_GROUP}" if 0 < count < MIN_GROUP else count
 
-        # Per-file totals are left out: subtracting them would reveal small counts.
+        # Only reviewed public sources qualify for per-file accounting.
         return {
+            "accounting": evidence.accounting(m), "dataset": fingerprint(m),
             "rule_version": m["rule_version"], "as_of": m["as_of"],
             "date_shift": m["date_shift"],
             "sources": [{"file": s["file"], "sha256": s["sha256"]} for s in m["sources"]],
@@ -217,5 +223,17 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
     def quality():
         dataset = data()
         return dataset.quality() if dataset else _error(503, "no published dataset")
+
+    static = Path(__file__).with_name("static")
+    app.mount("/static", StaticFiles(directory=static), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def dashboard():
+        return FileResponse(static / "index.html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/defenses", include_in_schema=False)
+    def defenses():
+        from clinic.__main__ import state_dir
+        return evidence.load(state_dir() / "defenses.json", state["data"].manifest)
 
     return app

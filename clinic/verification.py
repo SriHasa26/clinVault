@@ -75,7 +75,10 @@ def read_status(out: Path, manifest: dict, database_hash=None) -> dict:
                 and saved.get("query") == canonical(RESEARCH_QUESTION)
                 and saved["engines_agree"] and saved["shift_invariant"]):
             keys = ("status", "engines_agree", "shift_invariant", "checked_at")
-            return {k: saved[k] for k in keys}
+            return {**{k: saved[k] for k in keys},
+                    "seconds": {k: float(saved["seconds"][k])
+                                for k in ("sql_engine", "reference_engine")}}
+        return {"status": "not_run", "stale": True}
     return {"status": "not_run"}
 
 

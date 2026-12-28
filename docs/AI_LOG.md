@@ -118,3 +118,25 @@ With CLINVAULT_REGRESSION_DATA enabled, pytest passed 173 tests in 127.91 s,
 zero failures or skips, one existing Starlette test-client deprecation warning.
 The expected count is a test assertion only. Pairwise history still leaves the
 composition and operational risks described in THREAT_MODEL.md.
+
+## Milestone 5 · 28 December 2026 · OpenAI Codex
+
+The author approved a six-module dashboard and specified the Porcelain & Lavender
+override. Codex implemented the local HTML, CSS, SVG and JavaScript modules,
+FastAPI integration, reviewed aggregate projection, CLI evidence export and tests.
+The supplied material contained design text only. The shield, helix and layout
+were composed locally from that direction.
+
+The first render had inconsistent metric card heights from a sibling margin rule.
+After converting the lab table to stacked mobile rows the clipped column headers
+still extended the page by 39 pixels. Scoping the margins and constraining the
+hidden headers fixed these. The first keyboard test targeted a text span and timed
+out. Retesting the actual anchor with Enter worked. Edge showed zero page overflow
+across all six routes at 390, 1024 and 1440 pixels. No console errors appeared
+during the final workflow. Official execution returned 66 with matching checksum.
+Removing the timing constraint withheld the count and cleared the receipt.
+
+The official-data suite passed 175 tests in 196.17 seconds with one existing
+Starlette warning. The isolated CLI recorded 15 passing checks. The lab displays
+recorded matches, not a live simulation. Browser checks used local headless Edge
+with Playwright and do not constitute a full accessibility audit.

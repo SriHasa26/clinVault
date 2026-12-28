@@ -4,7 +4,7 @@ Turns four raw clinical CSV files into one cleaned, pseudonymised, date-shifted 
 database, and answers patient-count questions about it. The data must be synthetic.
 
 Milestone 4 includes the persistent privacy ledger, optional research receipts and an
-isolated attack laboratory. The dashboard is deferred.
+isolated attack laboratory. Milestone 5 serves a light-mode dashboard directly from FastAPI.
 
 ## Setup
 
@@ -14,6 +14,32 @@ Python 3.13.
 py -3.13 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+## Open the dashboard
+
+After building the warehouse with the Run commands below, start the server from the
+project root using `.venv\Scripts\python.exe -m clinic serve`. Open
+[ClinVault](http://127.0.0.1:8000/) in a modern browser. No frontend build is required.
+The dashboard uses local assets. Swagger remains at /docs.
+
+Refresh evidence with these commands in another terminal.
+
+```powershell
+.venv\Scripts\python.exe -m clinic verify --data ..\coherent-clinical-data-csv
+.venv\Scripts\python.exe -m clinic demo --data ..\coherent-clinical-data-csv
+```
+
+Use the header refresh button. Restart the server after publishing a new warehouse.
+Open Research Studio, load the official question and execute it. Change timing to
+At any time to try the temporal variant. Queries are real and safe releases enter
+the shared ledger. The builder handles one diagnosis, medication and lab at a time.
+Receipt downloads include the released query. Treat them as research documents.
+
+Defense Lab reads only recorded CLI evidence. The demo replaces a small local
+%LOCALAPPDATA%\\clinvault\\defenses.json report with Boolean outcomes, timing,
+a dataset fingerprint and checksum. It expires after 24 hours or a dataset change.
+For the same evidence scope use the same source data, as-of date, shift setting
+and normalization version. Demo defaults to today with shifting enabled.
 
 ## Judge demonstration
 

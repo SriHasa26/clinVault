@@ -54,3 +54,13 @@ Checked through Milestone 4 (28 Dec 2026). See tests/test_firewall.py and the de
 - [ ] S3 One page: design, limits, what was left out, AI log.
 - [x] S4 Written explanation of handling several queries that reveal one person.
 - [ ] S5 Demo recording. No data or key in the submission.
+
+## Milestone 5 dashboard
+
+- [x] Root, local assets, API compatibility, unavailable dataset and restricted files
+      checked in tests/test_dashboard.py and tests/test_api.py.
+- [x] Defense evidence missing, invalid, stale and valid states checked.
+- [x] Official execution, receipt checksum and download, refusal without result,
+      invalid diagnosis, form restore and keyboard navigation exercised in Edge.
+- [x] All six modules rendered at 390, 1024 and 1440 CSS pixels without page overflow.
+- [x] Official-data regression suite passed including the 173 prior tests.

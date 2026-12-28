@@ -62,11 +62,11 @@ with initialization markers in the warehouse root. Both default outside the repo
 | 2 | Pipeline | ingest, normalize, de-identify, leak scan, report, `run` command | done |
 | 3 | Query and proof | engine, API, small-count and complement refusal, reference engine, date shifting | done |
 | 4 | Self-attack (implemented) | ledger, differencing attacker, receipts, bad inputs, `demo` command | 13:00 |
-| 5 | Submission core | README, one-page design and limits, AI log, clean-folder rehearsal | 15:00 |
-| 6 | Dashboard (optional) | only if 1 to 5 pass the acceptance criteria by 15:00 | 17:00 |
+| 5 | Dashboard | Six local modules, evidence contracts and browser checks | Complete |
+| 6 | Submission audit | One-page design and limits, clean-folder rehearsal | Pending approval |
 | 7 | Record demo and submit | buffer included | 18:00 |
 
-The dashboard is the first thing to cut. `design.md` lists a custom UI as not scored.
+The approved Milestone 5 brief supersedes the original optional dashboard schedule.
 
 ## Decisions (approved 28 Dec; D2 conditionally, D4 with a manifest entry, D5 earlier)
 
@@ -76,7 +76,7 @@ The dashboard is the first thing to cut. `design.md` lists a custom UI as not sc
 | D2 | Swapped protein and globulin units (25,546 rows) | Correct them with the two code-specific rules and report counts |
 | D3 | ECG payloads | Exclude from output, logged as removed |
 | D4 | "Future" date | Later than the date the run is told to use (`--as-of`, default today), so reruns are repeatable |
-| D5 | Dashboard against `design.md` | Keep it last and optional |
+| D5 | Dashboard against `design.md` | Superseded by the approved Porcelain & Lavender interface |
 
 ## Risks
 

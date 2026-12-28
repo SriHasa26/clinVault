@@ -102,3 +102,17 @@ original answer shape remains unchanged.
   booleans. Import this line locally for a future lab view. True means the check passed.
   The temporal variant outcome is printed separately for the chosen dataset.
   No HTTP endpoint starts the destructive synthetic corruption test or resets history.
+
+## Dashboard additions
+
+GET /quality includes dataset and accounting. Accounting is null except for the
+reviewed public source hashes and no small nonzero rule or accounting cells.
+GET /verification may include stale=true or verified engine timings in seconds.
+Receipt responses also carry canonical_payload, the checksum input serialized by
+Python to preserve numeric formatting. The browser verifies SHA-256 and matches
+fields before download. No receipt or payload is returned on refusal.
+
+GET /defenses is read-only. State is missing, invalid, stale or current. Only
+current reports include executed, seconds, refused (timing variant) and checks
+in clinic.evidence.CHECKS order. The fixed list excludes user-supplied labels.
+A checksum detects accidental corruption. It assumes trusted local storage.

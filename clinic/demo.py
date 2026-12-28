@@ -88,7 +88,7 @@ def laboratory(root):
     return checks
 
 
-def demonstrate(data):
+def demonstrate(data, report_path=None):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         out = root / "judge"
@@ -117,7 +117,11 @@ def demonstrate(data):
             variant["labs"][0]["timing"] = "any_time"
             temporal = dataset.answer(Query.model_validate(variant))
             print("Removing timing criterion", "released" if temporal["released"] else "refused")
+        started = perf_counter()
         checks = laboratory(root)
+        if report_path:
+            from clinic.evidence import save
+            save(report_path, manifest, checks, not temporal["released"], perf_counter() - started)
         print(json.dumps({"defenses": checks}, sort_keys=True))
         print("Prescriptions do not prove adherence. Inferred units are provisional.")
         print("Pseudonyms and pairwise checks cannot prevent all linkage or combined queries.")

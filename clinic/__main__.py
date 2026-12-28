@@ -131,7 +131,7 @@ def main() -> int:
     try:
         if args.command == "demo":
             from clinic.demo import demonstrate
-            return demonstrate(args.data)
+            return demonstrate(args.data, state_dir() / "defenses.json")
         return {"run": _run, "verify": _verify, "serve": _serve}[args.command](args) or 0
     except PipelineError as error:
         print(f"error: {error}", file=sys.stderr)
