@@ -1,21 +1,20 @@
-import {icon,esc,num} from './ui.js'
+import {icon,num} from './ui.js'
+import {chapters,cueAt,playback} from './playback.js'
+
 let visited=false
-const sections=['Arrival','Fragmentation','Discovery','Transformation','Protection','Comparison','Clarity','ClinVault']
-const captions=['Every research question begins with data.','Fragmented. Inconsistent. Sensitive.',
- 'Introducing ClinVault.','Validate','Privacy by design.','Two engines. One verified cohort.',
- 'Research with confidence. Privacy by design.','From fragmented records to trusted intelligence.']
+
 export function stage(){
  return `<section class="film" aria-label="ClinVault introduction">
   <div class="frame">
-   <canvas aria-hidden="true"></canvas>
+   <video muted playsinline preload="auto" poster="/static/poster.jpg" aria-hidden="true"></video>
    <div class="reveal"><img src="/static/logo.svg" alt=""><h1>ClinVault</h1>
-    <p>${captions[7]}</p></div>
+    <p>From fragmented records to trusted intelligence.</p></div>
    <div class="slate"><span>CLINVAULT　 /　 CONCEPT FILM</span><button data-skip>Skip intro →</button></div>
    <div class="cue" aria-live="polite"></div>
    <div class="caption" aria-live="polite"></div>
   </div>
   <div class="transport">
-   <button data-play aria-label="Pause film" title="Pause film"></button>
+   <button data-play aria-label="Play film" title="Play film"></button>
    <button data-replay aria-label="Replay film" title="Replay film"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v7h7M4 11a8 8 0 1 1 2 7"/></svg></button>
    <time>0:00</time><input type="range" aria-label="Film time in seconds" min="0" max="30" step="0.1" value="0"><time>0:30</time>
    <span class="chapter"></span>
@@ -25,110 +24,98 @@ export function stage(){
 }
 
 export function timeline(main,official,verified,shifted){
- const el=main.querySelector('.film'),find=s=>el.querySelector(s),frame=find('.frame')
- const canvas=find('canvas'),play=find('[data-play]'),slider=find('input'),learn=find('[data-learn]')
+ const el=main.querySelector('.film'),find=s=>el.querySelector(s)
+ const frame=find('.frame'),video=find('video'),play=find('[data-play]'),slider=find('input')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const ready=verified&&official.result.released
  const evidence=ready?'Verified':official.verification.stale?'Stale evidence':official.verification.status==='failed'?'Verification failed':'Verification unavailable'
- let time=visited||reduced.matches?30:0,playing=time===0,alive=true,visible=false,loaded=false
- let engine,raf,last,prev='',unavailable=false
+ const cue=find('.cue'),caption=find('.caption'),reveal=find('.reveal')
+ const chapter=find('.chapter'),timer=find('time'),skip=find('[data-skip]'),replay=find('[data-replay]')
+ let lastKey='',lastSecond=-1,lastButton='',lastProgress=-1
+ const atEnd=visited||reduced.matches
  visited=true
- learn.onclick=()=>{
+ find('[data-learn]').onclick=()=>{
   const target=main.querySelector('#engine')
   target.focus({preventScroll:true})
   target.scrollIntoView({behavior:reduced.matches?'instant':'smooth'})
  }
- function control(){
-  const title=playing?'Pause film':'Play film'
-  play.title=title;play.setAttribute('aria-label',title)
-  play.innerHTML='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="'+(playing?'M6 5h3v14H6zM15 5h3v14h-3z':'M6 4v16l14-8z')+'"/></svg>'
- }
- function draw(){
-  const i=Math.min(7,Math.floor(time/4)),ending=time>=28
-  const fade=Math.min(1,Math.max(0,(time-28)/1.55))
-  find('.reveal').style.opacity=fade
-  find('.reveal').style.transform='scale('+( .77+.23*fade)+')'
-  canvas.style.opacity=1-fade
-  slider.value=time
-  find('time').textContent='0:'+String(Math.floor(time)).padStart(2,'0')
-  const key=i+'.'+Math.floor(time)+(i===3?Math.floor((time-12)/1.4):'')+(time===30?'end':'')
-  if(prev!==key){
-   prev=key
-   const caption=i===3?(time<13.4?'Validate':time<14.8?'Normalize':'Unify'):
-    i===5&&!ready?'Two engines. Exact membership comparison.':captions[i]
-   find('.caption').textContent=ending?'':caption
-   const cue=find('.cue')
-   cue.className='cue scene'+i
-   cue.replaceChildren()
-   if(i===4){
-    const labels=['HMAC pseudonymization',shifted?'Date shifting':'Dates unshifted','Stateful privacy firewall']
-    cue.innerHTML='<div class="identity">'+(time<17?'Identity → Token':time<18&&shifted?'<div class="privacy-tokens"><span>Day A + Δ</span><span>Day B + Δ</span></div>':'Query → Shield')+'</div>'+labels[Math.min(2,Math.floor(time-16))]
-   }
-   if(i===5)cue.textContent=evidence
-   if(i===6)cue.innerHTML=ready?`<strong>${num(official.result.count)} patients</strong>${esc(evidence)} · Released<br>Research receipt available`:
-    esc(official.result.released?evidence:'No released result')
-   find('.chapter').textContent=unavailable?'Illustrated introduction':('0'+(i+1)+' / '+sections[i])
-   learn.textContent=ending?'Explore the Clinical Pipeline':'Discover How It Works'
-   find('[data-skip]').hidden=time>=30
-   el.classList.toggle('complete',time>=30)
+ function paint(state,seconds,intent){
+  const {time,chapter:i,caption:text,fade}=cueAt(seconds,ready)
+  const failed=state==='failed',done=state==='completed'
+  const label=intent?'Pause film':'Play film'
+  if(lastButton!==label){
+   lastButton=label
+   play.title=label;play.setAttribute('aria-label',label)
+   play.innerHTML='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="'+(intent?'M6 5h3v14H6zM15 5h3v14h-3z':'M6 4v16l14-8z')+'"/></svg>'
   }
-  if(engine&&time<30)engine.render(time)
+  const second=Math.floor(time)
+  if(second!==lastSecond){
+   timer.textContent='0:'+String(second).padStart(2,'0')
+   lastSecond=second
+  }
+  const progress=Math.floor(time*10)
+  if(progress!==lastProgress){lastProgress=progress;slider.value=progress/10}
+  if(fade||lastKey.includes('ClinVault')){
+   reveal.style.opacity=fade
+   reveal.style.transform='scale('+( .77+.23*fade)+')'
+   video.style.opacity=1-fade
+  }
+  const key=[state,chapters[i],text,i===4?second:0].join('|')
+  if(key===lastKey)return
+  lastKey=key
+  el.dataset.state=state
+  el.classList.toggle('complete',done)
+  skip.hidden=done||failed
+  chapter.textContent=failed?'Unavailable':state==='loading'?'Loading film…':'0'+(i+1)+' / '+chapters[i]
+  cue.className='cue scene'+i
+  cue.replaceChildren()
+  if(failed){
+   video.hidden=true
+   frame.classList.add('poster')
+   play.disabled=replay.disabled=slider.disabled=true
+   caption.textContent='Film unavailable. You can still explore the pipeline or launch Research Studio.'
+   return
+  }
+  caption.textContent=text
+  if(i===4)cue.textContent=time<17?'HMAC pseudonymization':time<18?(shifted?'Date shifting':'Dates unshifted'):'Stateful privacy firewall'
+  if(i===5)cue.textContent=evidence
+  if(i===6){
+   if(ready)cue.innerHTML='<strong>'+num(official.result.count)+' patients</strong>Verified · Released<br>Research receipt available'
+   else cue.textContent=official.result.released?evidence:'No released result'
+  }
  }
- function fail(){
-  unavailable=true;engine?.dispose();engine=null
-  el.classList.add('poster')
-  prev='';draw()
+ const player=playback(video,paint,atEnd)
+ const portable=frame.clientWidth/frame.clientHeight<1.15
+ video.muted=true
+ video.preload=atEnd?'metadata':'auto'
+ video.src=portable?'/static/story-mobile.mp4':'/static/story.mp4'
+ play.onclick=player.toggle
+ skip.onclick=player.skip
+ replay.onclick=player.replay
+ slider.oninput=()=>player.seek(Number(slider.value))
+ function visibility(){
+  const rect=frame.getBoundingClientRect()
+  const shown=!document.hidden&&rect.bottom>0&&rect.top<innerHeight&&rect.right>0&&rect.left<innerWidth
+  el.classList.toggle('stopped',!shown)
+  player.visibility(shown)
  }
- function tick(now){
-  raf=0
-  if(!alive||!visible||document.hidden||!playing)return
-  if(last!==undefined)time=Math.min(30,time+(now-last)/1000)
-  last=now
-  try{draw()}catch{fail()}
-  if(time>=30){playing=false;control();return}
-  raf=requestAnimationFrame(tick)
- }
- async function load(){
-  loaded=true
-  try{
-   const gl=canvas.getContext('webgl2',{antialias:true,alpha:false})
-   if(!gl)return fail()
-   const {mount}=await import('./scene.js')
-   if(!alive)return
-   engine=mount(canvas,gl);draw()
-  }catch{fail()}
-  finally{if(alive){frame.classList.add('loaded');schedule()}}
- }
- function schedule(){
-  cancelAnimationFrame(raf);last=undefined
-  const shown=visible&&!document.hidden
-  el.classList.toggle('stopped',!shown||!playing&&time<30)
-  if(!shown||time>=30)return
-  if(!loaded){load();return}
-  if(playing&&(engine||unavailable))raf=requestAnimationFrame(tick)
- }
- function set(t,p){
-  time=t;playing=p&&t<30;draw();control();schedule()
- }
- play.onclick=()=>set(time>=30?0:time,!playing)
- find('[data-skip]').onclick=()=>set(30,false)
- find('[data-replay]').onclick=()=>set(0,true)
- slider.oninput=()=>set(Number(slider.value),false)
- const motion=()=>{if(reduced.matches)set(30,false)}
+ const motion=()=>{if(reduced.matches)player.skip()}
  reduced.addEventListener('change',motion)
- const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()})
+ // Recheck actual bounds, including after a background tab resumes.
+ const observer=new IntersectionObserver(visibility)
  observer.observe(frame)
- const resize=new ResizeObserver(()=>{if(alive&&visible&&engine&&time<30)draw()})
- resize.observe(canvas)
- canvas.addEventListener('webglcontextlost',fail)
- document.addEventListener('visibilitychange',schedule)
- draw();control()
+ document.addEventListener('visibilitychange',visibility)
+ window.addEventListener('pageshow',visibility)
+ window.addEventListener('resize',visibility)
+ visibility()
  return ()=>{
-  alive=false;cancelAnimationFrame(raf);observer.disconnect();resize.disconnect()
-  document.removeEventListener('visibilitychange',schedule)
+  observer.disconnect()
+  document.removeEventListener('visibilitychange',visibility)
+  window.removeEventListener('pageshow',visibility)
+  window.removeEventListener('resize',visibility)
   reduced.removeEventListener('change',motion)
-  canvas.removeEventListener('webglcontextlost',fail)
-  engine?.dispose()
-  engine=null
+  player.dispose()
+  video.removeAttribute('src')
+  video.load()
  }
 }

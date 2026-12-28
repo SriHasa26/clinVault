@@ -41,7 +41,7 @@ function story(scene){
  }
  const attack=panel(scene,'Unsafe query','Small difference',1.5,.85,'#ac4758')
  const blocked=panel(scene,'Blocked','No release',1.5,.85,'#975207')
- const paths=[panel(scene,'DuckDB SQL','Warehouse',1.65,.94),panel(scene,'Python','Original CSVs',1.65,.94)]
+ const paths=[panel(scene,'DuckDB SQL','Warehouse',1.65,.94),panel(scene,'Independent Python','Original CSVs',1.65,.94)]
  const node=panel(scene,'Compare','Exact membership',1.64,.93)
  const work=panel(scene,'Research','Aggregate only',1.45,.83)
  const count=440,positions=new Float32Array(count*3)
@@ -55,12 +55,12 @@ function story(scene){
  }
  return (t,compact)=>{
   const appear=ease(8,9.65,t),rise=ease(12,13.7,t),merge=ease(14.65,16,t)
-  const protect=ease(16,17,t)-ease(19.65,20.5,t)
-  const compare=ease(19.85,20.65,t)-ease(23.55,24.25,t)
+  const protect=ease(16,17,t)-ease(19.65,20,t)
+  const compare=ease(19.88,20.52,t)-ease(23.55,24,t)
   const clear=ease(24,25,t)-ease(27.6,28.4,t)
   const end=ease(27.8,29.6,t)
   const y=2.65+.12*rise+.04*Math.sin(t*2.8)-.53*merge
-  const radius=appear*(1+.048*Math.sin(6*t)+rise*.32-merge*.33)*(1-ease(19.6,20.4,t))
+  const radius=appear*(1+.048*Math.sin(6*t)+rise*.32-merge*.33)*(1-ease(19.6,20,t))
   core.position.set(0,y,1.29)
   core.visible=radius>.001
   show(shield,0,0,.47,protect)
@@ -77,25 +77,26 @@ function story(scene){
    o.scale.setScalar(radius*ease(8.23+i*.17,9.3+i*.18,t))
   }
   field.scale.setScalar(protect*.93);outline.scale.setScalar(.94*protect)
-  const wave=(t*1.24)%1
-  pulse.scale.setScalar(radius*(.4+wave*.61));pulse.material.opacity=1-wave
+  const wave=t>=18.85?Math.min(1,(t-18.85)*1.45):(t*1.24)%1
+  pulse.scale.setScalar(radius*( .4+wave*(t>=18.85?1.19:.61)));pulse.material.opacity=1-wave
   storage.rotation.y=t*.71
-  show(storage,0,y-.08,1.67,.81*merge*(1-ease(19.6,20.23,t)))
+  show(storage,0,y-.08,1.67,.81*merge*(1-ease(19.6,20,t)))
   for(const [i,m] of panels.entries()){
    const s=i%2?1:-1,level=Math.floor(i/2)
    const theta=i*tau/10+t*1.25,orbit=ease(11.85,13.6,t)
    const distance=(level<2?1.57:1.24+.32*Math.sin(i*4))*(compact?.83:1)
    const fade=ease(4+i*.256,4.52+i*.256,t)*(1-ease(7.9,8.98,t)+ease(11.94,12.78,t))
    const shrink=ease(13+(i%5)*.17,14.7+(i%5)*.18,t)
+   const divert=i===9?ease(12.6,14,t):0
    const cx=s*distance*(1-orbit)+Math.cos(theta)*1.77*orbit
    const cy=(level<2?3.31-level*1.03:1.64+(level-2)*.72)+.11*Math.sin(t*3+i)
-   show(m,cx*(1-shrink),cy*(1-orbit)+(2.59+.98*Math.sin(theta))*orbit,1.05+i*.085,
+   show(m,cx*(1-shrink)*(1-divert)-1.55*divert,(cy*(1-orbit)+(2.59+.98*Math.sin(theta))*orbit)*(1-divert)+1.62*divert,1.05+i*.085,
     fade*(1-shrink)*(compact?.69:1)*(1-.38*orbit),(.12+.21*level)*Math.sin(t*1.9+i)*(1-orbit))
   }
   for(const [i,m] of clean.entries()){
    const audit=i===4,k=audit?ease(15,15.9,t):merge
    const s=i%2?1:-1
-   show(m,(audit?-1.79:s*1.45)*(1-k+.68*k*audit),audit?1.44:3.1-Math.floor(i/2)*1.06,1.7,
+   show(m,(audit?-1.55:s*1.45)*(1-k+.68*k*audit),audit?1.62:3.1-Math.floor(i/2)*1.06,1.7,
     ease(13.18+i*.21,14.2+i*.16,t)*(1-k)*(compact?.62:.84))
   }
   const bounce=ease(18,18.89,t)-ease(18.96,19.87,t)
@@ -114,15 +115,21 @@ function story(scene){
   }
   const n=compact?150:count
   geo.setDrawRange(0,n)
-  points.visible=t>=8&&t<24.25
+  points.visible=t>=8&&t<24
   points.material.opacity=.9*(1-end)
   for(let i=0;i<n&&points.visible;i++){
    const phase=i*2.39996+t*(1+i%5*.15),u=(t*.69+i/n)%1
+   const form=ease(9.3,10.65,t)-ease(11.25,12.6,t)
    const dist=(.21+.51*u+2.1*(1-ease(8,10,t)))*(1+.38*protect)
    const s=i%2?1:-1
    positions[i*3]=compare?s*(1-u)*(compact?1:1.5):dist*Math.cos(phase)
    positions[i*3+1]=compare?2.94-u*.99+.057*Math.sin(phase):y+dist*Math.sin(phase)
    positions[i*3+2]=1.56+.14*Math.sin(phase*7)
+   if(form>0){
+    const j=i%8,a=i/n
+    positions[i*3]=positions[i*3]*(1-form)+form*.305*(border[j][0]*(1-a)+a*border[j+1][0])
+    positions[i*3+1]=positions[i*3+1]*(1-form)+form*(y+.305*(border[j][1]*(1-a)+a*border[j+1][1]))
+   }
   }
   geo.attributes.position.needsUpdate=true
  }
@@ -132,6 +139,9 @@ export function mount(canvas,gl){
  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true})
  const camera=new T.PerspectiveCamera(36,1,.05,40),scene=new T.Scene()
  const glow=laboratory(scene),pose=researcher(scene),animate=story(scene)
+ const scanBars=[-1,1].map(s=>add(scene,new T.Mesh(new T.BoxGeometry(1.43,.018,.01),new T.MeshBasicMaterial({color:0xad93dc})),1.72*s,2.45,-3.4))
+ const rim=add(scene,new T.PointLight(0xc3adff,1,6),0,4,-1)
+ const tokens=['Identity','Pseudonym','Day A','Day B'].map((v,i)=>panel(scene,v,['Sensitive','Linked token','+ offset','+ offset'][i],1.13,.61))
  let w=0,h=0
  function render(t){
   if(w!==canvas.clientWidth||h!==canvas.clientHeight){
@@ -149,6 +159,15 @@ export function mount(canvas,gl){
   camera.position.set(x,3.04+.29*Math.cos(t*.45),depth+Math.max(0,1.42/camera.aspect-1)*(3.33-2*close))
   camera.lookAt(center,target,0)
   glow.material.opacity=.16+.31*(ease(8,10,t)-ease(18,20,t))
+  scanBars.forEach((m,i)=>m.position.y=2.56+.39*Math.sin(2.45*t+i))
+  rim.intensity=2+1.5*Math.sin(t*1.6)
+  rim.position.x=3*Math.sin(t*.72)
+  tokens.forEach((m,i)=>{
+   const scale=i===0?ease(15.93,16.15,t)-ease(16.35,16.58,t):i===1?ease(16.36,16.58,t)-ease(16.95,17.2,t):ease(16.9,17.16,t)-ease(17.95,18.19,t)
+   m.visible=scale>.001
+   m.scale.setScalar(scale*(compact?.61:1))
+   m.position.set((compact?-.95:-1.62)+.28*ease(17.2,17.83,t),i===3?1.91:2.64,1.61)
+  })
   pose(t);animate(t,compact)
   renderer.render(scene,camera)
  }

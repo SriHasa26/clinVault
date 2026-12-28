@@ -19,7 +19,7 @@ export function researcher(scene){
   shape.setIndex([0,1,2,2,3,4,0,2,4]);shape.computeVertexNormals()
   mesh(body,shape,new T.MeshStandardMaterial({color:0xe3deef,side:T.DoubleSide}))
   line(body,0xd6cde2,.01,[[s*.2,2.98,.18],[s*.15,2.72,.321],[s*.02,2.2,.3]])
-  ball(body,coat,s*.43,2.74,0,.17,.175,.174)
+
  }
  for(let j=0;j<4;j++)ball(body,0xc5b9d8,.018,2.13-j*.24,.266+j*j*.009,.031,.031,.014)
  const badge=group(body,.263,2.41,.264)
@@ -69,6 +69,7 @@ export function researcher(scene){
   const calf=cyl(root,0x514765,0,0,0,.11,1,.14)
   const kneecap=ball(root,0x615379,0,0,0,.143)
   const shoe=ball(root,0x463a5b,0,0,0,.155,.12,.271)
+  const cap=ball(body,coat,s*.43,2.74,0,.17,.175,.174)
   const upper=cyl(body,coat,0,0,0,.135,1,.169)
   const lower=cyl(body,coat,0,0,0,.102,1,.14)
   const elbow=ball(body,coat,0,0,0,.141)
@@ -82,25 +83,29 @@ export function researcher(scene){
    ball(finger,skin,0,.139,-.015,.022,.056-Math.abs(j-1)*.012,.021).rotation.x=-.33
   }
   ball(wrist,skin,-s*.107,.132,.023,.04,.096,.038).rotation.z=s*.54
-  return {s,thigh,calf,kneecap,shoe,upper,lower,elbow,wrist}
+  return {s,thigh,calf,kneecap,shoe,cap,upper,lower,elbow,wrist}
  })
  return t=>{
   const step=ease(0,3.1,t),walk=1-ease(2.3,3.1,t),phase=t*7
   const worry=ease(4,6,t)-ease(8,10,t),lift=ease(7.8,10,t)-ease(13,16,t)
   const reach=ease(2.2,3.6,t)-ease(4.5,5.6,t),smile=ease(21,25,t)
-  root.position.set(-3.15*(1-step),0,-1.12*(1-step)-.35*worry)
+  root.position.set(-5.15*(1-step),0,-1.12*(1-step)-.35*worry)
   root.rotation.y=walk*.91+reach*.48
   body.position.y=.04*Math.abs(Math.cos(phase))*walk+.008*Math.sin(3*t)
-  head.rotation.set(.14+reach*.26+lift*.19-.11*smile+.13*smile*Math.sin(4*t),reach*.32+Math.sin(t*3)*worry*.59+.05*Math.sin(t*1.8)+smile*.25,.08*worry*Math.cos(2*t)-.06*smile)
+  const scan=ease(12,13,t)-ease(23,24,t)
+  const tap=ease(24,25.6,t)-ease(26.2,27.7,t)
+  body.rotation.y=.092*walk*Math.sin(phase)+.14*worry*Math.sin(2.7*t)-.17*tap
+  body.rotation.z=.022*walk*Math.cos(phase)+.05*worry*Math.sin(2.4*t)
+  head.rotation.set(.14+reach*.26+lift*.19-.11*smile+.13*smile*Math.sin(4*t),reach*.32+Math.sin(t*3)*worry*.59+.05*Math.sin(t*1.8)+smile*.25+.37*scan*Math.sin(2*t)-.68*tap,.08*worry*Math.cos(2*t)-.06*smile)
   mouth.scale.y=1-2*worry+.55*smile
   for(const {s,blink,pupil,brow} of eyes){
    blink.scale.y=1-.96*Math.pow(Math.max(0,Math.cos(t*2.55)),160)
-   pupil.position.x=.02*Math.sin(t*3)*worry+.009*smile
+   pupil.position.x=.02*Math.sin(t*3)*worry+.012*scan*Math.sin(2*t)+.009*smile
    pupil.position.y=-.012*lift
    brow.rotation.z=-s*worry*.34
    brow.position.y=.125+.037*worry
   }
-  for(const {s,thigh,calf,kneecap,shoe,upper,lower,elbow,wrist} of limbs){
+  for(const {s,thigh,calf,kneecap,shoe,cap,upper,lower,elbow,wrist} of limbs){
    const stride=s*Math.sin(phase)*walk
    const foot=V(s*.208,.14+.173*Math.max(0,s*Math.cos(phase))*walk,.414*stride)
    const knee=V(s*.21,.83,.24*stride+foot.y*.86)
@@ -111,7 +116,9 @@ export function researcher(scene){
    hand.lerp(V(.89,2.04,.97),touch).lerp(V(s*.99,2.55,.51),worry)
     .lerp(V(s*(.55+.052*Math.sin(t*3)),2.38+.035*Math.cos(t*3),.99),lift)
     .lerp(V(s*.38,2.04,.7),smile)
-   const shoulder=V(s*.43,2.74,0),delta=hand.clone().sub(shoulder)
+   if(s<0)hand.lerp(V(-.86,2.31,1.03+.08*Math.sin(10*t)),tap)
+   const shoulder=V(s*.43,2.74+.085*worry+.04*lift+s*.04*walk*Math.cos(phase),0),delta=hand.clone().sub(shoulder)
+   cap.position.copy(shoulder)
    const bend=V(s*.22,-1,-.19).projectOnPlane(delta.clone().normalize()).normalize()
    const joint=shoulder.clone().lerp(hand,.51).addScaledVector(bend,Math.sqrt(Math.max(.004,.67**2-delta.lengthSq()/4)))
    elbow.position.copy(joint);span(upper,joint,shoulder);span(lower,hand,joint)
