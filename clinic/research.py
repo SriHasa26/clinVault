@@ -121,7 +121,8 @@ def releasable(cohort: set[str], published: Iterable[set[str]]) -> bool:
     published set by 1 to 9 patients, or subtraction would isolate them.
     """
     return len(cohort) >= MIN_GROUP and all(
-        not 0 < len(cohort ^ other) < MIN_GROUP for other in published)
+        not 0 < len(diff) < MIN_GROUP for other in published
+        for diff in (cohort - other, other - cohort))
 
 
 def published_sets(con: duckdb.DuckDBPyConnection) -> list[set[str]]:

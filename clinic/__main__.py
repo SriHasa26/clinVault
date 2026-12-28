@@ -21,6 +21,8 @@ def state_dir() -> Path:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="clinic", description="ClinVault clinical data pipeline")
     commands = parser.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("demo", help="isolated verification and adversarial lab")
+    demo.add_argument("--data", type=Path, default=Path("../coherent-clinical-data-csv"))
     run = commands.add_parser("run", help="clean, de-identify and publish a data folder")
     verify = commands.add_parser("verify", help="check a release against the reference engine")
     serve = commands.add_parser("serve", help="serve aggregate answers over HTTP")
@@ -127,6 +129,9 @@ def _summarise(result: RunResult) -> None:
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        if args.command == "demo":
+            from clinic.demo import demonstrate
+            return demonstrate(args.data)
         return {"run": _run, "verify": _verify, "serve": _serve}[args.command](args) or 0
     except PipelineError as error:
         print(f"error: {error}", file=sys.stderr)

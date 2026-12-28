@@ -4,7 +4,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from time import perf_counter
+import sqlite3
+
 import duckdb
+from clinic.ledger import Ledger
+from clinic.receipts import issue
+from clinic.ingest import file_sha256
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,12 +19,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from clinic.privacy import MIN_GROUP
 from clinic.research import (
     RESEARCH_QUESTION, RESEARCH_TEXT, Drug, Lab, Query, inferred_codes, members,
-    published_sets, releasable,
+    published_sets,
 )
 from clinic.verification import current_release, load_manifest, read_status
 
 REFUSAL = (f"Not released: the answer would describe fewer than {MIN_GROUP} patients, "
-           "directly or by subtraction from a published total.")
+           "directly or by comparison with prior releases.")
 KNOWN_FIELDS = {"body", "diagnoses", "drug", "labs", *Drug.model_fields, *Lab.model_fields}
 INFERRED_CAVEAT = ("Some values of a queried test had their unit inferred from their size, "
                    "not reported. Treat results as provisional.")
@@ -26,6 +32,10 @@ INFERRED_CAVEAT = ("Some values of a queried test had their unit inferred from t
 
 def _error(status: int, message: str, **extra: object) -> JSONResponse:
     return JSONResponse({"error": message, **extra}, status_code=status)
+
+
+class LedgerUnavailable(Exception):
+    pass
 
 
 class Dataset:
@@ -42,21 +52,37 @@ class Dataset:
                 config={"enable_external_access": False, "threads": 2})
             self.published = published_sets(self.con)
             self.inferred = inferred_codes(self.con)
+            self.database_hash = file_sha256(release / "clinic.duckdb")
+            try:
+                self.ledger = Ledger(out, self.manifest, self.published)
+            except (OSError, sqlite3.Error, ValueError):
+                self.ledger = None
 
     def close(self) -> None:
         if self.con:
             self.con.close()
 
     def verification(self) -> dict:
-        return read_status(self.out, self.manifest)
+        return read_status(self.out, self.manifest, self.database_hash)
 
-    def answer(self, query: Query) -> dict:
+    def answer(self, query: Query, receipt=False) -> dict:
+        started = perf_counter()
         with self.con.cursor() as cursor:
             cohort = members(cursor, query)
-        if not releasable(cohort, self.published):
+        try:
+            if self.ledger is None:
+                raise ValueError("ledger unavailable")
+            allowed = self.ledger.allow(cohort)
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            raise LedgerUnavailable from None
+        if not allowed:
             return {"released": False, "reason": REFUSAL}
         caveats = [INFERRED_CAVEAT] if any(lab.code in self.inferred for lab in query.labs) else []
-        return {"released": True, "count": len(cohort), "caveats": caveats}
+        result = {"released": True, "count": len(cohort), "caveats": caveats}
+        if receipt:
+            result["receipt"] = issue(query, len(cohort), self.manifest,
+                                      self.verification()["status"], started)
+        return result
 
     def summary(self) -> dict:
         """Lists only what at least MIN_GROUP patients share. No per-item counts."""
@@ -114,7 +140,7 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
         yield
         state.pop("data").close()
 
-    app = FastAPI(title="ClinVault", version="0.3.0", lifespan=lifespan, redoc_url=None,
+    app = FastAPI(title="ClinVault", version="0.4.0", lifespan=lifespan, redoc_url=None,
                   description="Aggregate patient counts over a pseudonymised clinical dataset.")
 
     @app.middleware("http")
@@ -149,7 +175,10 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
             return _error(503, "no published dataset")
         if dataset.verification()["status"] == "failed":
             return _error(409, "independent verification failed; answers are withheld")
-        return build(dataset)
+        try:
+            return build(dataset)
+        except LedgerUnavailable:
+            return _error(503, "privacy history unavailable")
 
     @app.get("/health")
     def health() -> dict:
@@ -167,15 +196,15 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
         return guarded(Dataset.summary)
 
     @app.post("/query")
-    def query(body: Query):
-        return guarded(lambda d: d.answer(body))
+    def query(body: Query, receipt: bool = False):
+        return guarded(lambda d: d.answer(body, receipt))
 
     @app.get("/research-question")
-    def research_question():
+    def research_question(receipt: bool = False):
         return guarded(lambda d: {
             "question": RESEARCH_TEXT,
             "query": RESEARCH_QUESTION.model_dump(),
-            "result": d.answer(RESEARCH_QUESTION),
+            "result": d.answer(RESEARCH_QUESTION, receipt),
             "verification": d.verification(),
         })
 

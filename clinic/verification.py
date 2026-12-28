@@ -11,6 +11,7 @@ import duckdb
 
 from clinic import PipelineError, ingest
 from clinic.pipeline import RunConfig, key_id, run_pipeline
+from clinic.ledger import canonical, fingerprint
 from clinic.privacy import pseudonym
 from clinic.research import RESEARCH_QUESTION, members, published_sets, releasable
 from verify import reference
@@ -59,12 +60,20 @@ def load_manifest(release: Path) -> dict:
     return json.loads((release / "manifest.json").read_text(encoding="utf-8"))
 
 
-def read_status(out: Path, manifest: dict) -> dict:
+def read_status(out: Path, manifest: dict, database_hash=None) -> dict:
     """not_run, verified or failed, for exactly this release's contents."""
     path = out / "verification" / f"{manifest['run_id']}.json"
     if path.exists():
         saved = json.loads(path.read_text(encoding="utf-8"))
-        if saved["outputs"] == manifest["outputs"]:
+        if saved["status"] == "failed":
+            return {"status": "failed"}
+        database_hash = database_hash or ingest.file_sha256(
+            out / "releases" / manifest["run_id"] / "clinic.duckdb")
+        if (saved["outputs"] == manifest["outputs"]
+                and saved.get("dataset") == fingerprint(manifest)
+                and saved.get("database_hash") == database_hash
+                and saved.get("query") == canonical(RESEARCH_QUESTION)
+                and saved["engines_agree"] and saved["shift_invariant"]):
             keys = ("status", "engines_agree", "shift_invariant", "checked_at")
             return {k: saved[k] for k in keys}
     return {"status": "not_run"}
@@ -122,6 +131,9 @@ def run_verification(out: Path, data_dir: Path, key: bytes) -> Report:
         "shift_invariant": report.invariant,
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "outputs": manifest["outputs"],
+        "dataset": fingerprint(manifest),
+        "database_hash": ingest.file_sha256(release / "clinic.duckdb"),
+        "query": canonical(RESEARCH_QUESTION),
         "seconds": report.seconds,
     }, indent=2), encoding="utf-8")
     return report

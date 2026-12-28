@@ -95,3 +95,26 @@ should check that document.**
 **Choices made by the assistant, for the author to accept or reject:** the two-anchor release
 rule, offsets of 1 to 365 days either way, no diagnosis-age or calendar filters, and the
 author-facing form of the refusal message.
+
+## 2026-12-28, Milestone 4 (OpenAI Codex)
+
+Claude Code stopped after extracting the synthetic builder. Codex reviewed the
+uncommitted extraction at 0ca268c, kept it and verified 155 baseline tests.
+Codex wrote the ledger tests, SQLite implementation, opt-in receipts, isolated
+demo, additional regressions and documentation. No new dependencies or frontend.
+
+The previous symmetric difference could miss a small directional difference when
+the other side was large. Both directions now have separate checks. The original
+receipt plan included intermediate stages. We dropped them because subtraction
+could expose a small change. Output metadata alone could survive edits to a
+warehouse. Verification now binds the database bytes and canonical question as
+well. Older successful status files need a fresh verification.
+
+The local demo reconciled all four files and returned 66 with exact Python/SQL
+agreement and identical shifted membership. The timing variant was refused and
+all 15 synthetic checks passed. One run measured 17.746 s for the pipeline,
+15.5 ms for SQL and 7.59 s for Python. These are single measurements.
+With CLINVAULT_REGRESSION_DATA enabled, pytest passed 173 tests in 127.91 s,
+zero failures or skips, one existing Starlette test-client deprecation warning.
+The expected count is a test assertion only. Pairwise history still leaves the
+composition and operational risks described in THREAT_MODEL.md.

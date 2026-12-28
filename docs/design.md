@@ -60,8 +60,8 @@ should need new parameters, not new code.
 - **Query ledger:** remembers which patients each answered query matched, and refuses a new query if the
   difference from an earlier one is between 1 and 9 patients. One shared ledger, saved on disk, so a restart
   does not reset it.
-- **Answer receipt:** patients remaining after each criterion. Any step, or drop between steps, under 10 is
-  hidden, so the receipt cannot leak what the refusal protects.
+- **Answer receipt** includes the released answer and provenance. Intermediate counts
+  are omitted because a difference between large stages may expose a small cohort.
 
 ## Proof
 - **Research question:** answered through the API, then recalculated by a separate plain-Python script that

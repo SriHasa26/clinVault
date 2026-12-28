@@ -57,18 +57,48 @@ A unit that differs from the stored unit matches nothing.
 
 ## When an answer is refused
 
-A count is released only if it is 10 or more **and** its set of patients does not differ by 1
-to 9 from either total that is public by design: the whole population, and the official
-research answer. The refusal message is the same in every case and carries no number.
+A count requires at least ten patients. Against every prior release, both one-sided
+differences must be empty or contain at least ten patients. The initial history includes
+the population and the official answer when safe. Every refusal uses the same reason.
 
 Why the second total matters: asking the official question without "after first use" matches
 almost the same patients. Publishing both would isolate the few in between, so it is refused.
 
 ## Limits
 
-- Only those two totals are anchors. Two other queries can still be subtracted from each
-  other. The query ledger planned for Milestone 4 addresses that; three or more queries
-  combined will remain a risk even then.
+- Pairwise comparisons leave multi-query composition risks. See THREAT_MODEL.md.
 - A refusal is itself information. Repeated probing can learn something from which queries
   are refused.
 - Counts are exact. There is no added noise, rate limit or audit of who asked.
+
+## Frontend contract for Milestone 4
+
+Use GET /summary for patients (nullable), date_shifted, as_of, diagnoses,
+drug_ingredients and lab_tests. GET /quality provides row_accounting_reconciles,
+leak_scan_passed, sources and rows_affected_per_rule (numbers or the string "<10").
+GET /ready indicates dataset loading only. GET /verification concerns only the
+official question. Treat missing or legacy evidence as unverified.
+
+POST /query?receipt=true returns the answer directly. GET /research-question?receipt=true
+wraps it under result with question, query and verification. Without the flag the
+original answer shape remains unchanged.
+
+- HTTP 200 with released=true includes count and caveats. The optional receipt contains
+  id (UUID), query (defaults explicit, duplicate criteria removed, arrays sorted),
+  count, dataset (SHA-256 source and settings fingerprint), normalization and policy
+  versions, timestamp (UTC), duration_ms (query through privacy check), decision
+  ("released"), verification ("verified" or "not_run"), provenance (engine, as_of,
+  date_shifted) and checksum. Only an exact canonical official question with matching
+  evidence qualifies, even if another query finds the same people.
+- Checksum is SHA-256 over UTF-8 Python json.dumps of the remaining fields with
+  sort_keys=True, separators=(",", ":") and default ASCII escaping. Preserve Python
+  float formatting when checking. This detects accidental edits. Anyone can recompute
+  it, so it provides no signature or authentication.
+- HTTP 200 with released=false includes only reason alongside the flag. Clear any
+  previous result. Never render a refusal as zero. HTTP 422 indicates invalid input,
+  409 a failed verification and 503 unavailable data or privacy storage. Errors use
+  an error string. Validation may include details with field and problem.
+- The demo emits a standalone JSON line with defenses mapping fixed check labels to
+  booleans. Import this line locally for a future lab view. True means the check passed.
+  The temporal variant outcome is printed separately for the chosen dataset.
+  No HTTP endpoint starts the destructive synthetic corruption test or resets history.

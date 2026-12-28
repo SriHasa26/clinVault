@@ -1,8 +1,7 @@
 # Acceptance criteria
 
 Each item needs a test or a command whose output shows it. Nothing is ticked until run.
-Ticked in Milestones 2 and 3 (28 Dec 2026). P1 covers database, reports, logs and API; receipts
-do not exist yet. S4 is in `QUERY_API.md`.
+Checked through Milestone 4 (28 Dec 2026). See tests/test_firewall.py and the demo. S4 is in `QUERY_API.md`.
 
 ## Research question
 
@@ -33,8 +32,8 @@ do not exist yet. S4 is in `QUERY_API.md`.
       response or error message.
 - [x] P2 The same input and key give the same tokens; a different key gives different ones.
 - [x] P3 Counts 0 to 9 are refused without the number, and so are complements of 1 to 9.
-- [ ] P4 A differencing pair is refused, including after a restart.
-- [ ] P5 Receipts reveal no suppressed value, directly or by subtraction.
+- [x] P4 A differencing pair is refused, including after a restart.
+- [x] P5 Receipts reveal no suppressed value, directly or by subtraction.
 - [x] P6 No API route returns a row.
 - [x] P7 Dataset, database, key and ledger are ignored by Git.
 
@@ -44,14 +43,14 @@ do not exist yet. S4 is in `QUERY_API.md`.
 - [x] B2 Impossible or malformed date
 - [x] B3 Unknown patient
 - [x] B4 Single-patient query
-- [ ] B5 Differencing pair
+- [x] B5 Differencing pair
 - [x] B6 SQL text in a query parameter
 - [x] B7 Missing file or column
 
 ## Submission
 
 - [ ] S1 Fresh venv, install and run following only the README.
-- [ ] S2 One `demo` command answers the question and shows the bad inputs.
+- [x] S2 One `demo` command answers the question and shows the bad inputs.
 - [ ] S3 One page: design, limits, what was left out, AI log.
 - [x] S4 Written explanation of handling several queries that reveal one person.
 - [ ] S5 Demo recording. No data or key in the submission.

@@ -19,7 +19,8 @@ clinvault (clinical-platform/)
     research.py     Pydantic query model -> parameterised SQL, release rule
     verification.py SQL engine against reference, before and after shifting
     ledger.py       persisted differencing checks
-    receipts.py     suppressed funnel and proof data
+    receipts.py     released result and checksum only
+    demo.py         isolated verification and synthetic defenses
     api.py          FastAPI, counts only
   verify/
     reference.py    stdlib-only recalculation; imports nothing from clinic
@@ -41,18 +42,16 @@ A file is created when it has real content. No base classes, plug-ins or ORM.
 6. Write `report.md` with rows affected per rule and reconciliation
    (rows in = kept + removed + rejected).
 
-The HMAC key and the ledger live outside the output folder and outside the repository.
+The key lives outside the warehouse. Persistent SQLite files live in warehouse/ledger,
+with initialization markers in the warehouse root. Both default outside the repository.
 
 ## Privacy design points beyond `design.md`
 
 - **Release rule:** refuse when a result differs by 1 to 9 patients from the population or
   from the official research answer, both public by design.
-- **Receipts** show suppressed funnel steps, rule version, code version and input file
-  hashes, so a reader can check what produced a number. They must not reveal a hidden
-  step by subtraction. They are tamper-evident only if signed; they are not a
-  cryptographic proof of correctness.
-- **Ledger** stores patient token sets, so it is as sensitive as the database. It takes a
-  lock around check-then-record.
+- **Receipts** omit all intermediate counts. See QUERY_API.md for the released fields.
+- **Ledger** serializes membership comparisons and updates with BEGIN IMMEDIATE.
+  See THREAT_MODEL.md for scope, recovery and remaining risks.
 - Query parameters are bound, never concatenated into SQL.
 
 ## Order of work
@@ -62,7 +61,7 @@ The HMAC key and the ledger live outside the output folder and outside the repos
 | 1 | Profiling and foundation | this milestone | done |
 | 2 | Pipeline | ingest, normalize, de-identify, leak scan, report, `run` command | done |
 | 3 | Query and proof | engine, API, small-count and complement refusal, reference engine, date shifting | done |
-| 4 | Self-attack | ledger, differencing attacker, receipts, bad inputs, `demo` command | 13:00 |
+| 4 | Self-attack (implemented) | ledger, differencing attacker, receipts, bad inputs, `demo` command | 13:00 |
 | 5 | Submission core | README, one-page design and limits, AI log, clean-folder rehearsal | 15:00 |
 | 6 | Dashboard (optional) | only if 1 to 5 pass the acceptance criteria by 15:00 | 17:00 |
 | 7 | Record demo and submit | buffer included | 18:00 |
