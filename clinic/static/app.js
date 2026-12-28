@@ -2,16 +2,17 @@ import {api,icon,status,esc} from './ui.js'
 import {confirmed,overview,quality,firewall,lab,verify} from './pages.js'
 import {stage,timeline} from './timeline.js'
 import {discover} from './discover.js'
+import {copilot} from './copilot.js'
 import {studio} from './studio.js'
 
-const pages={overview:['Overview',overview],studio:['Research Studio',studio],quality:['Data Quality',quality],
+const pages={overview:['Overview',overview],studio:['Research Studio',studio],quality:['Data Quality',quality],copilot:['AI Research Copilot',copilot],
  firewall:['Privacy Firewall',firewall],lab:['Defense Lab',lab],verify:['Verification',verify]}
 const $=id=>document.getElementById(id)
 const mobile=matchMedia('(max-width: 820px)')
 const main=$('main')
 const nav=document.querySelector('nav')
 nav.innerHTML=Object.entries(pages).map(([key,[title]],i)=>
- (i===0?'<small>Research</small>':i===3?'<small>Trust & safety</small>':'')+
+ (i===0?'<small>Research</small>':i===3?'<small>AI Intelligence</small>':i===4?'<small>Trust & safety</small>':'')+
  `<a href="#${key}" aria-label="${title}" title="${title}">${icon(key)}<span>${title}</span></a>`).join('')
 $('toggle').innerHTML=icon('menu')
 $('refresh').innerHTML=icon('refresh')
@@ -78,7 +79,7 @@ async function render(){
   if(id!==sequence)return
   $('ready').innerHTML=status(ready.ready?'Dataset ready':'Unavailable',ready.ready?'ok':'warn')
   const routes={overview:['summary','quality','research-question?receipt=true'],studio:['summary','research-question?receipt=true'],
-   quality:['summary','quality'],lab:['defenses'],firewall:['quality'],verify:['verification','quality']}[name]
+   quality:['summary','quality'],copilot:['summary','copilot/official'],lab:['defenses'],firewall:['quality'],verify:['verification','quality']}[name]
   const data=await Promise.all(routes.map(path=>api(path)))
   if(name==='verify'&&data[0].status!=='failed') data.push(await api('research-question?receipt=true'))
   if(id!==sequence)return

@@ -123,10 +123,17 @@ def test_no_route_returns_records_tokens_or_paths(tmp_path):
     app = create_app(out, allowed_hosts=["testserver"])
     routes = {r.path for r in app.routes if getattr(r, "include_in_schema", False)}
     assert routes == {"/health", "/ready", "/summary", "/query", "/research-question",
-                      "/verification", "/quality"}
+                      "/verification", "/quality", "/copilot/interpret", "/copilot/official"}
     with TestClient(app) as client:
         for path in routes - {"/query"}:
-            text = client.get(path).text
+            if path == "/copilot/interpret":
+                response = client.post(path, json={"question": "Count patients taking metformin"})
+            else:
+                response = client.get(path)
+            assert response.status_code == 200
+            if path.startswith("/copilot/"):
+                assert not {"result", "count", "receipt"}.intersection(response.json())
+            text = response.text
             assert "P_" not in text and "E_" not in text, path
             assert str(tmp_path) not in text and "clinvault" not in text.lower(), path
             assert "key_id" not in text, path

@@ -161,3 +161,9 @@ The clean suite passed 176 tests with one existing warning. Edge exercised both
 the official and alternative datasets. The silent recording uses real interface
 actions and added captions. No human review or independent certification is implied.
 See RELEASE_AUDIT.md for the evidence and residual risks.
+
+## Milestone 8 · Intro controls and AI Research Copilot
+
+Codex removed the bottom film controls and added keyboard shortcuts. The film, discovery experience, query engine, ledger and receipt issuance were unchanged. Added a local question parser, an opt-in OpenAI-compatible adapter, an interpretation-only route and a definition-only route for the official question. The UI requests confirmation before execution and clears it after edits.
+
+Provider tests used mocked HTTP responses, including timeout, malformed output and altered criteria. No live provider key was configured. Real Edge runs used the offline path and checked confirmation, released receipts and count-free refusal against the reviewed release. The limited grammar can reject valid paraphrases. A researcher should inspect each interpretation before submitting it. The local service remains unauthenticated.

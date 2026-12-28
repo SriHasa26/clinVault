@@ -105,3 +105,26 @@ State defaults to `%LOCALAPPDATA%\clinvault` on Windows. Keep the key, warehouse
 ## Data credit
 
 Coherent Data Set, MITRE, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as credited by the organizers. [Dataset background](https://registry.opendata.aws/synthea-coherent-data/). ClinVault normalizes, filters, pseudonymizes and shifts dates locally. No source dataset is bundled.
+## Milestone 8 · AI Research Copilot
+
+Start the existing service with `python -m clinic serve`. Open [Ask ClinVault](http://127.0.0.1:8000/#copilot). The film supports Space or K to pause and resume, arrows to seek five seconds, Home to replay and End to skip.
+
+Copilot defaults to offline rule-based NLP. It accepts one diagnosis (type 2 diabetes, prediabetes or hypertension), one supported generic medication, age at first use and one lab comparison (HbA1c in %, total, LDL or HDL cholesterol in mg/dL). Review the displayed unit and timing. Adults means at least 18 at first use. Unspecified lab timing means any time. Use Research Studio for broader terminology. Enter aggregate questions only, without personal details.
+
+`POST /copilot/interpret` accepts `{"question":"Count patients taking metformin"}`. It returns review, clarify or unsupported. `GET /copilot/official` supplies the official definition without calculating a result. Confirm the editable criteria to submit to the existing query and receipt endpoint. Editing resets confirmation. The UI confirmation applies to Copilot. The existing structured API remains directly callable.
+
+### Optional provider configuration
+
+Use a trusted OpenAI-compatible HTTPS base URL ending at the API version, with JSON object support. Set these process variables in PowerShell 7 before starting the server. Replace the example URL and model. Keep the key out of files and shell history.
+
+```powershell
+$env:CLINVAULT_LLM_BASE_URL = "https://provider.example/v1"
+$env:CLINVAULT_LLM_MODEL = "your-model-id"
+$env:CLINVAULT_LLM_API_KEY = Read-Host "Provider key" -MaskInput
+$env:CLINVAULT_LLM_ENABLED = "true"
+python -m clinic serve
+```
+
+The adapter appends `/chat/completions`. Only a vocabulary-checked question structure with symbolic slots may leave the server. Terms, codes, numbers and results stay local. The model classifies the requested filters, comparison and timing. Local validation requires agreement with the offline interpretation. Missing configuration, disagreement or provider errors fall back to offline mode. To disable, remove the environment variables and restart. No LLM is required.
+
+Run `python -m pytest tests/test_copilot.py tests/test_api.py tests/test_dashboard.py -q` and `node --test tests/playback.test.mjs`. The optional `node tests/copilot.browser.cjs` and `node tests/copilot.browser.cjs mobile` require Playwright, Edge and the reviewed dataset running on port 8000. Each submits the official and timing-variant queries through the real ledger.

@@ -1,0 +1,45 @@
+.pilot{max-width:1130px;padding-bottom:20px}
+.introAI{text-align:center;padding:18px 0 30px;background:radial-gradient(ellipse at 50% 30%,#e8defa,transparent 67%)}
+.introAI h1{font-size:clamp(36px,4vw,56px);letter-spacing:-.055em;margin:15px 0 5px}
+.introAI p{font-size:clamp(15px,1.5vw,18px);color:#655979}
+.orb{margin:12px auto 28px;position:relative;isolation:isolate;display:grid;place-items:center;width:88px;height:88px}
+.orb .aura{width:150px}.orb .aura b{transform:rotate(var(--a)) translateX(calc(var(--r)*24));width:4px;height:4px}
+.orb:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,#fff,#d1b6fa 22%,#9567cf 55%,#7950c4 67%,#eee3ff);box-shadow:inset -7px -9px 17px #f0e5ff88,0 14px 34px #784dcc40;animation:think 6s ease-in-out infinite alternate}
+.orb>.icon{position:relative;width:39px;height:39px;color:white;stroke-width:1.3}
+@keyframes think{to{border-radius:44% 56% 53% 47%;transform:rotate(35deg) scale(.94)}}
+.busy .orb:before,.busy .aura i{animation-duration:1.4s}
+.pilot #ask,.criteriaGrid section,.suggestions button,.pilotResult{border:1px solid #dfd3f2;background:linear-gradient(130deg,#fff,#fcfaffdf);box-shadow:0 14px 40px #6745920b}
+#ask{border-radius:24px;padding:22px 25px;margin:0 auto 30px}
+#ask:focus-within{outline:3px solid #e7dafa;border-color:#ab8dde}
+#ask textarea{display:block;font:inherit;font-size:18px;line-height:1.55;color:inherit;background:transparent;width:100%;resize:vertical;min-height:92px;max-height:320px;border:none;outline:none}
+.askline,.confirmline,.reviewline,.askline span,.confirmline label,.suggestions strong{display:flex;align-items:center;gap:12px}
+.askline,.confirmline,.reviewline,.suggestions strong{justify-content:space-between;flex-wrap:wrap}
+.askline{margin-top:16px;padding-top:15px;border-top:1px solid #eee7f8}
+.askline span,.pilot section p,#ideas p{font-size:14px;color:#6d617d}
+.askline .icon{width:17px}.pilot .primary{border-radius:13px}
+.suggestions,.criteriaGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.suggestions button{display:block;text-align:left;border-radius:18px;font-weight:400;line-height:1.55;padding:20px;transition:transform .25s,border-color .25s}
+.suggestions button:hover{transform:translateY(-5px);border-color:#a789db}
+.suggestions strong{color:#7248ae;font-size:15px;margin-bottom:12px}
+#ideas{margin-top:24px}#ideas p{margin-top:20px;text-align:center}
+.thinking{color:var(--brand);text-align:center;animation:float 1.6s infinite}
+.reviewline{margin:16px 0}.reviewline h2,.confirmline label{margin:0}
+.criteriaGrid section{padding:20px;animation:rise .44s both}
+.criteriaGrid section:nth-child(2){animation-delay:.08s}.criteriaGrid section:nth-child(3){animation-delay:.16s}
+.criteriaGrid h2{justify-content:flex-start;color:#674396}
+.criteriaGrid .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.criteriaGrid label{min-width:0;font-size:13px}
+.criteriaGrid select,.criteriaGrid input{font-size:14px;padding:7px}
+.confirmline{margin:20px 0}.confirmline input{height:19px;width:19px;flex:none;margin:0;accent-color:var(--brand)}
+.pilotResult{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;animation:rise .4s both}
+.pilotResult .answer{font-size:clamp(36px,4vw,54px)}
+.pilotResult #integrity{margin:15px 0}
+.pilot #proposal,.pilot #result{scroll-margin:82px;outline:none}
+nav a[href="#copilot"]{padding-inline:9px;gap:9px}
+@media(max-width:1100px){.criteriaGrid,.suggestions{grid-template-columns:1fr}.suggestions button{padding:15px}}
+@media(max-width:680px){
+ .pilotResult{grid-template-columns:1fr}.pilot #ask{padding:16px}.askline button,.confirmline button{width:100%}
+ #ask textarea{font-size:16px;min-height:145px}.introAI{padding-top:8px}.orb{scale:.85;margin:0 auto 20px}
+ .criteriaGrid section{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){.pilot *,.pilot *:before{animation:none!important;transition:none!important}}

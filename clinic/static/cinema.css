@@ -15,19 +15,13 @@
 @media(min-aspect-ratio:8/5) and (max-aspect-ratio:19/10){.frame:not(.portrait) video{width:100%;height:100%;object-fit:cover;mask:none}}
 .frame:after{content:"";pointer-events:none;background:linear-gradient(transparent 75%,#f3edfccc)}
 .frame.poster{background:url(/static/poster.jpg) center/cover}
-.slate,.transport,.caption,.cue,.actions{position:absolute;z-index:2}
+.slate,.caption,.cue,.actions{position:absolute;z-index:2}
 .slate{top:max(20px,env(safe-area-inset-top));right:3vw}
 .film button,.caption,.cue{background:#ffffffdc;backdrop-filter:blur(15px);border:1px solid white;box-shadow:0 6px 30px #5736951a}
 .film button{color:#563787;border-radius:40px}
 .film button:hover{background:white}
-.transport{inset:auto 3vw max(2vh,env(safe-area-inset-bottom)) 3vw;display:flex;align-items:center;gap:18px}
-.transport button{padding:12px}
-.transport input{margin:0;flex:1;min-width:0;padding:0;height:4px;accent-color:#754abe;cursor:pointer}
-.transport time,.transport .chapter,.film:not(.complete) [data-replay],.complete .transport>:not([data-replay]),.failed .transport{display:none}
-.transport,.slate{transition:opacity .5s}
-.film.idle[data-state=playing] :is(.transport,.slate):not(:hover,:focus-within){opacity:.44}
 .caption,.cue{border-radius:18px;color:#392750;max-width:92vw;width:max-content;padding:10px 22px;font-weight:600}
-.caption{bottom:max(10vh,74px);left:50%;transform:translateX(-50%);font-size:clamp(16px,1.55vw,26px);letter-spacing:-.02em}
+.caption{bottom:max(5vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:clamp(16px,1.55vw,26px);letter-spacing:-.02em}
 .caption:empty,.cue:empty{display:none}
 .cue{top:24%;right:5%}.cue strong{display:block;font-size:1.6em}
 .scene5{top:6%;left:50%;right:auto;transform:translateX(-50%)}
@@ -68,7 +62,9 @@
 @media(max-height:520px){
  .reveal{padding-bottom:20vh}.reveal img{width:14vh}.reveal h1{font-size:10vh}
  .actions{top:68%;flex-direction:row;gap:6px}.actions a{width:auto;font-size:13px;padding:9px}
- .complete .transport{bottom:5px;left:5px}.transport button{padding:7px}
+
  .caption{bottom:48px;font-size:14px}.slate{top:6px}
 }
 @media(prefers-reduced-motion:reduce){.presentation *,.presentation *:before,.presentation *:after{animation:none!important;transition:none!important}}
+.slate{display:flex;align-items:center;gap:10px}
+.film[data-state=playing] [data-play]:not(:focus-visible),[data-replay]:not(:focus-visible){position:absolute;clip-path:inset(100%);width:1px;height:1px;padding:0;overflow:hidden}

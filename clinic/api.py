@@ -10,7 +10,7 @@ import sqlite3
 import duckdb
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from clinic import evidence
+from clinic import evidence, copilot
 from clinic.ledger import Ledger, encode, fingerprint
 from clinic.receipts import issue
 from clinic.ingest import file_sha256
@@ -200,6 +200,15 @@ def create_app(out: Path, allowed_hosts: list[str] | None = None) -> FastAPI:
     @app.get("/summary")
     def summary():
         return guarded(Dataset.summary)
+
+    @app.get("/copilot/official")
+    def official_criteria():
+        # The existing research-question route executes a query. Review needs only its definition.
+        return {"question": RESEARCH_TEXT, "query": RESEARCH_QUESTION.model_dump()}
+
+    @app.post("/copilot/interpret")
+    def interpret(body: copilot.Question):
+        return copilot.interpret(body)
 
     @app.post("/query")
     def query(body: Query, receipt: bool = False):
